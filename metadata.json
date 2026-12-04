@@ -1,0 +1,6 @@
+{
+  "name": "Черкаси Info+",
+  "description": "Графіки погодинних та аварійних відключень електроенергії в Черкаській області з каналу Черкасиобленерго.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

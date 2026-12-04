@@ -1,0 +1,611 @@
+package com.example.ui.components
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.BuildConfig
+import com.example.R
+import com.example.data.CardStyle
+import com.example.data.UiCustomizationState
+import com.example.model.AirAlertStatus
+import com.example.ui.theme.LocalPowerColors
+import kotlinx.coroutines.launch
+
+@Composable
+fun AirAlertStatusPill(
+    status: AirAlertStatus,
+    nowEpochMillis: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
+    customization: UiCustomizationState = UiCustomizationState()
+) {
+    val powerColors = LocalPowerColors.current
+    val isOutlineMode = customization.alertStyle == CardStyle.OUTLINE
+
+    val targetContainerColor = if (isOutlineMode) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        when (status) {
+            is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.surfaceContainerHigh
+            is AirAlertStatus.Green -> powerColors.powerOnContainer.copy(alpha = 0.78f)
+            is AirAlertStatus.Yellow -> powerColors.emergencyContainer
+            is AirAlertStatus.Red -> powerColors.powerOffContainer
+        }
+    }
+    val targetContentColor = if (isOutlineMode) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        when (status) {
+            is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
+            is AirAlertStatus.Green -> powerColors.onPowerOnContainer
+            is AirAlertStatus.Yellow -> powerColors.onEmergencyContainer
+            is AirAlertStatus.Red -> powerColors.onPowerOffContainer
+        }
+    }
+    val targetAccentColor = when (status) {
+        is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.outline
+        is AirAlertStatus.Green -> powerColors.powerOnAccent
+        is AirAlertStatus.Yellow -> powerColors.emergencyAccent
+        is AirAlertStatus.Red -> powerColors.powerOffAccent
+    }
+
+    val expressiveColorSpring = spring<Color>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+    val expressiveDpSpring = spring<Dp>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+
+    val containerColor by animateColorAsState(
+        targetValue = targetContainerColor,
+        animationSpec = expressiveColorSpring,
+        label = "alert_pill_container"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = targetContentColor,
+        animationSpec = expressiveColorSpring,
+        label = "alert_pill_content"
+    )
+    val accentColor by animateColorAsState(
+        targetValue = targetAccentColor,
+        animationSpec = expressiveColorSpring,
+        label = "alert_pill_accent"
+    )
+    val animatedCorner by animateDpAsState(
+        targetValue = customization.cornerRadius.dp.coerceAtMost(28.dp),
+        animationSpec = expressiveDpSpring,
+        label = "alert_pill_corner"
+    )
+    val pillShape = RoundedCornerShape(animatedCorner)
+
+    val icon = when (status) {
+        is AirAlertStatus.Unknown -> Icons.AutoMirrored.Rounded.HelpOutline
+        is AirAlertStatus.Green -> Icons.Rounded.CheckCircle
+        is AirAlertStatus.Yellow -> Icons.Rounded.Radar
+        is AirAlertStatus.Red -> Icons.Rounded.NotificationsActive
+    }
+
+    val titleText = when (status) {
+        is AirAlertStatus.Unknown -> stringResource(R.string.air_alert_unknown)
+        is AirAlertStatus.Green -> stringResource(R.string.air_alert_green)
+        is AirAlertStatus.Yellow -> stringResource(R.string.air_alert_yellow)
+        is AirAlertStatus.Red -> stringResource(R.string.air_alert_red)
+    }
+
+    val durationSuffix = when (status) {
+        is AirAlertStatus.Unknown -> {
+            if (isRefreshing) "Оновлюється…" else "Немає підтверджених даних"
+        }
+        is AirAlertStatus.Red -> {
+            status.raions?.takeIf { it.isNotBlank() }?.let { "Райони: $it" }
+        }
+        is AirAlertStatus.Yellow -> {
+            status.raions?.takeIf { it.isNotBlank() }?.let { "Райони: $it" }
+        }
+        is AirAlertStatus.Green -> null
+    }
+
+    val borderStroke = if (isOutlineMode) {
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    } else {
+        BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
+    }
+
+    Surface(
+        shape = pillShape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = borderStroke,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(pillShape)
+            .expressiveClick(onClick = onClick)
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            .minimumInteractiveComponentSize()
+            .testTag("air_alert_status_pill")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = accentColor.copy(alpha = 0.18f),
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                if (durationSuffix != null) {
+                    Text(
+                        text = durationSuffix,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = contentColor.copy(alpha = 0.85f)
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.cd_open_warnings),
+                tint = contentColor.copy(alpha = 0.75f),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+private const val MONOBANK_JAR_URL = "https://send.monobank.ua/jar/4uEAjpzikd"
+private const val GITHUB_PROJECT_URL = "https://github.com/ItzNythira/Cherkasy_Info"
+
+@Composable
+fun AboutAppDialog(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 500.dp)
+                .heightIn(max = 680.dp)
+                .testTag("about_app_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+            ) {
+                // Header
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            ) {
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME} Beta",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                                        .testTag("about_version_text")
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.about_author),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.about_license),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = stringResource(R.string.about_credits),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+
+                // Scrollable Body
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .testTag("about_scroll_content")
+                ) {
+                    AboutSection(
+                        title = stringResource(R.string.about_section_app_title),
+                        body = stringResource(R.string.about_section_app_body)
+                    )
+                    AboutSection(
+                        title = stringResource(R.string.about_section_accuracy_title),
+                        body = stringResource(R.string.about_section_accuracy_body)
+                    )
+                    AboutSection(
+                        title = stringResource(R.string.about_section_air_disclaimer_title),
+                        body = stringResource(R.string.about_section_air_disclaimer_body)
+                    )
+                    AboutSection(
+                        title = stringResource(R.string.about_section_beta_title),
+                        body = stringResource(R.string.about_section_beta_body)
+                    )
+                    AboutSection(
+                        title = stringResource(R.string.about_section_support_title),
+                        body = stringResource(R.string.about_section_support_body)
+                    )
+                    AboutSection(
+                        title = stringResource(R.string.about_license),
+                        body = stringResource(R.string.about_section_license_body)
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+
+                // Support Developer CTA
+                val coffeeButtonShape = RoundedCornerShape(20.dp)
+                Surface(
+                    shape = coffeeButtonShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(coffeeButtonShape)
+                        .expressiveClick { openExternalUrl(context, MONOBANK_JAR_URL) }
+                        .minimumInteractiveComponentSize()
+                        .testTag("about_buy_coffee_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LocalCafe,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.action_buy_coffee),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Action Buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { openExternalUrl(context, GITHUB_PROJECT_URL) },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("about_github_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_project_github),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("about_close_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_close),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSection(
+    title: String,
+    body: String
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SupportDeveloperBottomSheet(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+
+    val dismissWithAnimation: () -> Unit = {
+        coroutineScope.launch {
+            sheetState.hide()
+        }.invokeOnCompletion {
+            if (!sheetState.isVisible) {
+                onDismiss()
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.testTag("support_bottom_sheet")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.LocalCafe,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.support_sheet_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.about_section_support_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            val supportDonateShape = RoundedCornerShape(20.dp)
+            Surface(
+                shape = supportDonateShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(supportDonateShape)
+                    .expressiveClick { openExternalUrl(context, MONOBANK_JAR_URL) }
+                    .minimumInteractiveComponentSize()
+                    .testTag("support_donate_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalCafe,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_buy_coffee),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            TextButton(
+                onClick = dismissWithAnimation,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .minimumInteractiveComponentSize()
+                    .testTag("support_close_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_close),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+}
