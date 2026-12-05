@@ -370,10 +370,29 @@ private fun LifecycleAwareDimapCard(
                                         isPageLoading = false
                                     }
 
-                                    override fun shouldOverrideUrlLoading(
-                                        view: WebView?,
-                                        request: WebResourceRequest?
-                                    ): Boolean = false
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: WebResourceRequest?
+                    ): Boolean {
+                        val uri = request?.url ?: return true
+                        val scheme = uri.scheme?.lowercase() ?: return true
+                        val host = uri.host?.lowercase() ?: ""
+
+                        if (scheme == "https" && (host == "dimap.live" || host.endsWith(".dimap.live"))) {
+                            return false
+                        }
+
+                        if (scheme == "http" || scheme == "https") {
+                            try {
+                                view?.context?.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                                )
+                            } catch (_: Exception) {
+                            }
+                        }
+
+                        return true
+                    }
 
                                     override fun onRenderProcessGone(
                                         view: WebView?,
