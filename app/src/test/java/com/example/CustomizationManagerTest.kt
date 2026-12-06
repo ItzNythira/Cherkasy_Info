@@ -6,9 +6,16 @@ import com.example.data.AccentColorOption
 import com.example.data.CardStyle
 import com.example.data.CornerRadiusOption
 import com.example.data.CustomizationManager
+import com.example.data.DEFAULT_CUSTOM_HEX_COLOR
 import com.example.data.StylePreset
 import com.example.data.UiCustomizationState
+import com.example.data.contrastColorFor
+import com.example.data.isValidHexColor
+import com.example.data.normalizeHexColor
+import com.example.data.resolveAccentColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CustomizationManagerTest {
@@ -23,6 +30,7 @@ class CustomizationManagerTest {
         assertEquals(CornerRadiusOption.ULTRA_ROUNDED, state.cornerRadius)
         assertEquals(32.dp, state.cornerRadius.dp)
         assertEquals(AccentColorOption.SYSTEM_EMERALD, state.accentColor)
+        assertEquals(DEFAULT_CUSTOM_HEX_COLOR, state.customHexColor)
     }
 
     @Test
@@ -69,5 +77,34 @@ class CustomizationManagerTest {
         assertEquals(Color(0xFFFFB74D), AccentColorOption.AMBER_WARM.lightColor)
         assertEquals(Color(0xFF6A1B9A), AccentColorOption.VIOLET_AMETHYST.darkColor)
         assertEquals(Color(0xFFBA68C8), AccentColorOption.VIOLET_AMETHYST.lightColor)
+    }
+
+    @Test
+    fun hexHelpers_normalizeAndValidateCorrectly() {
+        assertEquals("#AD1457", normalizeHexColor("ad1457"))
+        assertEquals("#00E5FF", normalizeHexColor(" #00e5ffzz "))
+        assertTrue(isValidHexColor("#1565C0"))
+        assertFalse(isValidHexColor("#1565C"))
+        assertFalse(isValidHexColor("1565C0"))
+    }
+
+    @Test
+    fun resolveAccentColors_picksContrastingForegroundByLuminance() {
+        val brightCyanState = UiCustomizationState(
+            accentColor = AccentColorOption.CUSTOM,
+            customHexColor = "#00E5FF"
+        )
+        val brightPalette = resolveAccentColors(brightCyanState, isDarkTheme = true)
+        assertEquals(Color(0xFF00E5FF), brightPalette.accent)
+        assertEquals(Color(0xFF111318), brightPalette.onAccent)
+
+        val deepCrimsonState = UiCustomizationState(
+            accentColor = AccentColorOption.CUSTOM,
+            customHexColor = "#AD1457"
+        )
+        val darkPalette = resolveAccentColors(deepCrimsonState, isDarkTheme = false)
+        assertEquals(Color(0xFFAD1457), darkPalette.accent)
+        assertEquals(Color(0xFFFFFFFF), darkPalette.onAccent)
+        assertEquals(Color(0xFF111318), contrastColorFor(Color(0xFFFFB74D)))
     }
 }

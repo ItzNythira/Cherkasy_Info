@@ -97,6 +97,7 @@ fun SettingsBottomSheet(
     onSetLeadMinutes: (Int) -> Unit,
     onUpdatePreset: (StylePreset) -> Unit,
     onUpdateAccentColor: (AccentColorOption) -> Unit = {},
+    onUpdateCustomHexColor: (String) -> Unit = {},
     onUpdateCustomization: ((UiCustomizationState) -> UiCustomizationState) -> Unit,
     onResetCustomization: () -> Unit,
     onResetAllSettings: () -> Unit,
@@ -632,7 +633,9 @@ fun SettingsBottomSheet(
 
                     AccentColorPickerRow(
                         selectedAccent = uiCustomization.accentColor,
-                        onSelectAccent = onUpdateAccentColor
+                        customHexColor = uiCustomization.customHexColor,
+                        onSelectAccent = onUpdateAccentColor,
+                        onUpdateCustomHex = onUpdateCustomHexColor
                     )
 
                     val resetCustomizationShape = RoundedCornerShape(16.dp)

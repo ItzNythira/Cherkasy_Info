@@ -17,6 +17,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +43,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,7 +61,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +89,13 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.AccentColorOption
 import com.example.data.CardStyle
+import com.example.data.DEFAULT_CUSTOM_HEX_COLOR
 import com.example.data.UiCustomizationState
+import com.example.data.contrastColorFor
+import com.example.data.isValidHexColor
+import com.example.data.normalizeHexColor
+import com.example.data.parseHexColorOrNull
+import com.example.data.resolveAccentColors
 import com.example.model.AirAlertStatus
 import com.example.ui.theme.LocalPowerColors
 import kotlinx.coroutines.launch
@@ -97,7 +111,7 @@ fun AirAlertStatusPill(
 ) {
     val powerColors = LocalPowerColors.current
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = customization.accentColor.resolvePalette(isDarkTheme)
+    val accentPalette = resolveAccentColors(customization, isDarkTheme)
     val isOutlineMode = customization.alertStyle == CardStyle.OUTLINE
 
     val targetContainerColor = if (isOutlineMode) {
@@ -625,11 +639,17 @@ fun SupportDeveloperBottomSheet(
 @Composable
 fun AccentColorPickerRow(
     selectedAccent: AccentColorOption,
+    customHexColor: String = DEFAULT_CUSTOM_HEX_COLOR,
     onSelectAccent: (AccentColorOption) -> Unit,
+    onUpdateCustomHex: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    var showCustomDialog by remember { mutableStateOf(false) }
+
+    val presetOptions = AccentColorOption.entries.filter { it != AccentColorOption.CUSTOM }
+    val activeChipColor = selectedAccent.chipColor(isDarkTheme, customHexColor)
 
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -649,21 +669,25 @@ fun AccentColorPickerRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = selectedAccent.labelUk,
+                text = if (selectedAccent == AccentColorOption.CUSTOM) {
+                    "${selectedAccent.labelUk} ($customHexColor)"
+                } else {
+                    selectedAccent.labelUk
+                },
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = selectedAccent.chipColor(isDarkTheme)
+                color = activeChipColor
             )
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            AccentColorOption.entries.forEach { option ->
+            presetOptions.forEach { option ->
                 val isSelected = option == selectedAccent
-                val chipFill = option.chipColor(isDarkTheme)
+                val chipFill = option.chipColor(isDarkTheme, customHexColor)
                 val checkmarkTint = if (chipFill.luminance() > 0.45f) {
                     Color.Black
                 } else {
@@ -730,8 +754,285 @@ fun AccentColorPickerRow(
                     }
                 }
             }
+
+            // 5th chip: Custom HEX / Palette Color Picker
+            val isCustomSelected = selectedAccent == AccentColorOption.CUSTOM
+            val customParsed = parseHexColorOrNull(customHexColor) ?: AccentColorOption.CUSTOM.darkColor
+            val customChipFill = if (isCustomSelected) {
+                customParsed
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            }
+            val customIconTint = if (isCustomSelected) {
+                contrastColorFor(customChipFill)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val customRingColor by animateColorAsState(
+                targetValue = if (isCustomSelected) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "accent_ring_custom"
+            )
+            val customRingWidth by animateDpAsState(
+                targetValue = if (isCustomSelected) 2.5.dp else 1.dp,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "accent_ring_width_custom"
+            )
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .semantics {
+                        this.role = Role.Button
+                        this.selected = isCustomSelected
+                        this.contentDescription = AccentColorOption.CUSTOM.labelUk
+                    }
+                    .expressiveClick {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showCustomDialog = true
+                    }
+                    .testTag("accent_chip_custom")
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = customChipFill,
+                    border = BorderStroke(customRingWidth, customRingColor),
+                    tonalElevation = if (isCustomSelected) 4.dp else 0.dp,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = stringResource(R.string.accent_custom),
+                            tint = customIconTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
         }
     }
+
+    if (showCustomDialog) {
+        CustomAccentColorDialog(
+            initialHex = customHexColor,
+            onDismiss = { showCustomDialog = false },
+            onApply = { validHex ->
+                showCustomDialog = false
+                onUpdateCustomHex(validHex)
+            }
+        )
+    }
+}
+
+private data class QuickColorSwatch(
+    val label: String,
+    val hex: String
+)
+
+private val QUICK_COLOR_SWATCHES = listOf(
+    QuickColorSwatch(label = "Козацький малиновий", hex = "#AD1457"),
+    QuickColorSwatch(label = "Дніпровський блакитний", hex = "#1565C0"),
+    QuickColorSwatch(label = "Електро-циан", hex = "#00E5FF"),
+    QuickColorSwatch(label = "Теплий бурштин", hex = "#FFB74D")
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CustomAccentColorDialog(
+    initialHex: String,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var hexInput by remember(initialHex) {
+        mutableStateOf(normalizeHexColor(initialHex))
+    }
+    val parsedColor = parseHexColorOrNull(hexInput)
+    val isValid = parsedColor != null
+    val previewBackground = parsedColor ?: Color(0xFF1565C0)
+    val previewForeground = contrastColorFor(previewBackground)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.Palette,
+                contentDescription = null,
+                tint = previewBackground
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.custom_color_dialog_title),
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = hexInput,
+                    onValueChange = { raw ->
+                        hexInput = normalizeHexColor(raw)
+                    },
+                    label = { Text(stringResource(R.string.custom_color_hex_label)) },
+                    placeholder = { Text("#1565C0") },
+                    singleLine = true,
+                    isError = !isValid,
+                    supportingText = if (!isValid) {
+                        { Text(stringResource(R.string.custom_color_hex_error)) }
+                    } else {
+                        null
+                    },
+                    trailingIcon = {
+                        Surface(
+                            shape = CircleShape,
+                            color = previewBackground,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.size(24.dp)
+                        ) {}
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_hex_input")
+                )
+
+                Text(
+                    text = stringResource(R.string.custom_color_presets_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    QUICK_COLOR_SWATCHES.forEach { swatch ->
+                        val swatchColor = parseHexColorOrNull(swatch.hex) ?: Color(0xFF1565C0)
+                        val isSwatchSelected = hexInput.equals(swatch.hex, ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isSwatchSelected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            border = BorderStroke(
+                                width = if (isSwatchSelected) 1.5.dp else 1.dp,
+                                color = if (isSwatchSelected) {
+                                    swatchColor
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .expressiveClick {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    hexInput = swatch.hex
+                                }
+                                .testTag("quick_swatch_${swatch.hex.removePrefix("#").lowercase()}")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = swatchColor,
+                                    modifier = Modifier.size(16.dp)
+                                ) {}
+                                Text(
+                                    text = swatch.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSwatchSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.custom_color_preview_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = previewBackground,
+                        contentColor = previewForeground,
+                        tonalElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("custom_color_preview_pill")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = previewForeground,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.custom_color_preview_pill),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = previewForeground
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (isValid) {
+                        onApply(normalizeHexColor(hexInput))
+                    }
+                },
+                enabled = isValid,
+                modifier = Modifier.testTag("custom_color_apply_button")
+            ) {
+                Text(stringResource(R.string.action_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("custom_color_cancel_button")
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+        modifier = Modifier.testTag("custom_accent_color_dialog")
+    )
 }
 
 private fun openExternalUrl(context: Context, url: String) {

@@ -23,6 +23,7 @@ import com.example.R
 import com.example.data.PowerRepository
 import com.example.data.SettingsRepository
 import com.example.model.KYIV_ZONE
+import com.example.widget.SvitloAppWidgetProvider
 import kotlinx.coroutines.flow.first
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
@@ -132,6 +133,7 @@ class PowerScheduleWorker(
         )
 
         if (pendingEvents.isEmpty() && pendingGop == null) {
+            SvitloAppWidgetProvider.updateAllWidgets(applicationContext)
             return Result.success()
         }
 
@@ -188,6 +190,7 @@ class PowerScheduleWorker(
         }
 
         settingsRepository.markEventsNotified(notifiedKeys)
+        SvitloAppWidgetProvider.updateAllWidgets(applicationContext)
         return Result.success()
     }
 }

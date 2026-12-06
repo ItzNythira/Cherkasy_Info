@@ -24,6 +24,7 @@ import com.example.model.ParsedChannelData
 import com.example.model.ScheduleDay
 import com.example.model.WarningChannelConfig
 import com.example.model.WarningPost
+import com.example.widget.SvitloAppWidgetProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -260,6 +261,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
                             triggerImmediateCheck = true
                         )
                     }
+                    SvitloAppWidgetProvider.updateAllWidgets(appContext)
                 },
                 onFailure = { throwable ->
                     val hasCache = uiState.value.channelData != null
@@ -275,6 +277,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleQueue(queue: String) {
         viewModelScope.launch {
             repository.toggleQueue(queue)
+            SvitloAppWidgetProvider.updateAllWidgets(getApplication())
         }
     }
 
@@ -311,6 +314,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
                 onSuccess = {
                     warningsOfflineFallback.value = false
                     warningsErrorMessage.value = null
+                    SvitloAppWidgetProvider.updateAllWidgets(getApplication())
                 },
                 onFailure = { throwable ->
                     val hasCache = warningsUiState.value.posts.isNotEmpty()
@@ -381,6 +385,12 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updateCustomHexColor(hex: String) {
+        viewModelScope.launch {
+            customizationManager.updateCustomHexColor(hex)
+        }
+    }
+
     fun updateCustomization(transform: (UiCustomizationState) -> UiCustomizationState) {
         viewModelScope.launch {
             customizationManager.updateCustomization(transform)
@@ -399,6 +409,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
             settingsRepository.resetUserPreferences()
             PowerNotificationScheduler.cancelChecks(getApplication())
             customizationManager.resetToDefaults()
+            SvitloAppWidgetProvider.updateAllWidgets(getApplication())
         }
     }
 
@@ -415,6 +426,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
                 onSuccess = {
                     warningsOfflineFallback.value = false
                     warningsErrorMessage.value = null
+                    SvitloAppWidgetProvider.updateAllWidgets(getApplication())
                 },
                 onFailure = { throwable ->
                     val hasCache = warningsUiState.value.sitrepMarkdown != null

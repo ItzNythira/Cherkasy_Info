@@ -3,6 +3,8 @@ package com.example.data
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.datastore.core.DataStore
@@ -16,6 +18,36 @@ import kotlinx.coroutines.flow.map
 private val Context.customizationDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "svitlo_customization_prefs"
 )
+
+const val DEFAULT_CUSTOM_HEX_COLOR = "#1565C0"
+private val HEX_COLOR_REGEX = Regex("^#[0-9A-Fa-f]{6}$")
+
+fun contrastColorFor(background: Color): Color {
+    return if (background.luminance() > 0.5f) {
+        Color(0xFF111318)
+    } else {
+        Color(0xFFFFFFFF)
+    }
+}
+
+fun normalizeHexColor(raw: String): String {
+    val cleaned = raw.trim()
+        .removePrefix("#")
+        .uppercase()
+        .filter { it in '0'..'9' || it in 'A'..'F' }
+        .take(6)
+    return "#$cleaned"
+}
+
+fun isValidHexColor(raw: String): Boolean {
+    return raw.trim().matches(HEX_COLOR_REGEX)
+}
+
+fun parseHexColorOrNull(raw: String): Color? {
+    if (!isValidHexColor(raw)) return null
+    val rgb = raw.trim().removePrefix("#").toLongOrNull(16) ?: return null
+    return Color(rgb or 0xFF000000L)
+}
 
 enum class StylePreset {
     EXPRESSIVE,
@@ -59,16 +91,28 @@ enum class AccentColorOption(
         darkColor = Color(0xFF6A1B9A),
         lightColor = Color(0xFFBA68C8),
         labelUk = "Аметистовий"
+    ),
+    CUSTOM(
+        darkColor = Color(0xFF1565C0),
+        lightColor = Color(0xFF1565C0),
+        labelUk = "Власний колір"
     );
 
-    fun chipColor(isDarkTheme: Boolean): Color = when (this) {
+    fun chipColor(
+        isDarkTheme: Boolean,
+        customHexColor: String = DEFAULT_CUSTOM_HEX_COLOR
+    ): Color = when (this) {
         SYSTEM_EMERALD -> if (isDarkTheme) Color(0xFF2E7D32) else lightColor
         NEON_CYAN -> if (isDarkTheme) lightColor else darkColor
         AMBER_WARM -> if (isDarkTheme) lightColor else darkColor
         VIOLET_AMETHYST -> if (isDarkTheme) lightColor else darkColor
+        CUSTOM -> parseHexColorOrNull(customHexColor) ?: darkColor
     }
 
-    fun resolvePalette(isDarkTheme: Boolean): AccentPaletteColors = when (this) {
+    fun resolvePalette(
+        isDarkTheme: Boolean,
+        customHexColor: String = DEFAULT_CUSTOM_HEX_COLOR
+    ): AccentPaletteColors = when (this) {
         SYSTEM_EMERALD -> if (isDarkTheme) {
             AccentPaletteColors(
                 container = darkColor,
@@ -129,6 +173,26 @@ enum class AccentColorOption(
                 accent = darkColor
             )
         }
+        CUSTOM -> {
+            val parsed = parseHexColorOrNull(customHexColor) ?: Color(0xFF1565C0)
+            if (isDarkTheme) {
+                AccentPaletteColors(
+                    container = lerp(Color(0xFF12151B), parsed, 0.26f),
+                    containerEnd = lerp(Color(0xFF12151B), parsed, 0.38f),
+                    onContainer = lerp(Color(0xFFFFFFFF), parsed, 0.14f),
+                    accent = parsed,
+                    onAccent = contrastColorFor(parsed)
+                )
+            } else {
+                AccentPaletteColors(
+                    container = lerp(Color(0xFFF6F8FC), parsed, 0.18f),
+                    containerEnd = lerp(Color(0xFFF6F8FC), parsed, 0.10f),
+                    onContainer = lerp(Color(0xFF111318), parsed, 0.28f),
+                    accent = parsed,
+                    onAccent = contrastColorFor(parsed)
+                )
+            }
+        }
     }
 }
 
@@ -137,8 +201,19 @@ data class AccentPaletteColors(
     val container: Color,
     val containerEnd: Color,
     val onContainer: Color,
-    val accent: Color
+    val accent: Color,
+    val onAccent: Color = contrastColorFor(accent)
 )
+
+fun resolveAccentColors(
+    state: UiCustomizationState,
+    isDarkTheme: Boolean
+): AccentPaletteColors {
+    return state.accentColor.resolvePalette(
+        isDarkTheme = isDarkTheme,
+        customHexColor = state.customHexColor
+    )
+}
 
 data class UiCustomizationState(
     val preset: StylePreset = StylePreset.EXPRESSIVE,
@@ -146,7 +221,8 @@ data class UiCustomizationState(
     val timelineStyle: CardStyle = CardStyle.SOLID_TONAL,
     val alertStyle: CardStyle = CardStyle.SOLID_TONAL,
     val cornerRadius: CornerRadiusOption = CornerRadiusOption.ULTRA_ROUNDED,
-    val accentColor: AccentColorOption = AccentColorOption.SYSTEM_EMERALD
+    val accentColor: AccentColorOption = AccentColorOption.SYSTEM_EMERALD,
+    val customHexColor: String = DEFAULT_CUSTOM_HEX_COLOR
 )
 
 class CustomizationManager(private val context: Context) {
@@ -158,6 +234,7 @@ class CustomizationManager(private val context: Context) {
         private val KEY_ALERT_STYLE = stringPreferencesKey("alert_style")
         private val KEY_CORNER_RADIUS = stringPreferencesKey("corner_radius")
         private val KEY_ACCENT_COLOR = stringPreferencesKey("accent_color")
+        private val KEY_CUSTOM_HEX_COLOR = stringPreferencesKey("custom_hex_color")
 
         fun stateForPreset(preset: StylePreset): UiCustomizationState {
             return when (preset) {
@@ -190,26 +267,15 @@ class CustomizationManager(private val context: Context) {
     }
 
     val customizationFlow: Flow<UiCustomizationState> = context.customizationDataStore.data.map { prefs ->
-        val preset = parseEnum(prefs[KEY_PRESET], StylePreset.EXPRESSIVE)
-        val heroStyle = parseEnum(prefs[KEY_HERO_STYLE], CardStyle.SOLID_TONAL)
-        val timelineStyle = parseEnum(prefs[KEY_TIMELINE_STYLE], CardStyle.SOLID_TONAL)
-        val alertStyle = parseEnum(prefs[KEY_ALERT_STYLE], CardStyle.SOLID_TONAL)
-        val cornerRadius = parseEnum(prefs[KEY_CORNER_RADIUS], CornerRadiusOption.ULTRA_ROUNDED)
-        val accentColor = parseEnum(prefs[KEY_ACCENT_COLOR], AccentColorOption.SYSTEM_EMERALD)
-
-        UiCustomizationState(
-            preset = preset,
-            heroStyle = heroStyle,
-            timelineStyle = timelineStyle,
-            alertStyle = alertStyle,
-            cornerRadius = cornerRadius,
-            accentColor = accentColor
-        )
+        readStateFromPrefs(prefs)
     }
 
     suspend fun updatePreset(preset: StylePreset) {
         updateCustomization { current ->
-            stateForPreset(preset).copy(accentColor = current.accentColor)
+            stateForPreset(preset).copy(
+                accentColor = current.accentColor,
+                customHexColor = current.customHexColor
+            )
         }
     }
 
@@ -219,23 +285,22 @@ class CustomizationManager(private val context: Context) {
         }
     }
 
+    suspend fun updateCustomHexColor(hex: String) {
+        val normalized = normalizeHexColor(hex)
+        if (!isValidHexColor(normalized)) return
+        updateCustomization { current ->
+            current.copy(
+                accentColor = AccentColorOption.CUSTOM,
+                customHexColor = normalized
+            )
+        }
+    }
+
     suspend fun updateCustomization(transform: (UiCustomizationState) -> UiCustomizationState) {
         context.customizationDataStore.edit { prefs ->
-            val current = UiCustomizationState(
-                preset = parseEnum(prefs[KEY_PRESET], StylePreset.EXPRESSIVE),
-                heroStyle = parseEnum(prefs[KEY_HERO_STYLE], CardStyle.SOLID_TONAL),
-                timelineStyle = parseEnum(prefs[KEY_TIMELINE_STYLE], CardStyle.SOLID_TONAL),
-                alertStyle = parseEnum(prefs[KEY_ALERT_STYLE], CardStyle.SOLID_TONAL),
-                cornerRadius = parseEnum(prefs[KEY_CORNER_RADIUS], CornerRadiusOption.ULTRA_ROUNDED),
-                accentColor = parseEnum(prefs[KEY_ACCENT_COLOR], AccentColorOption.SYSTEM_EMERALD)
-            )
+            val current = readStateFromPrefs(prefs)
             val updated = transform(current)
-            prefs[KEY_PRESET] = updated.preset.name
-            prefs[KEY_HERO_STYLE] = updated.heroStyle.name
-            prefs[KEY_TIMELINE_STYLE] = updated.timelineStyle.name
-            prefs[KEY_ALERT_STYLE] = updated.alertStyle.name
-            prefs[KEY_CORNER_RADIUS] = updated.cornerRadius.name
-            prefs[KEY_ACCENT_COLOR] = updated.accentColor.name
+            writeStateToPrefs(prefs, updated)
         }
     }
 
@@ -245,13 +310,46 @@ class CustomizationManager(private val context: Context) {
 
     private suspend fun saveState(state: UiCustomizationState) {
         context.customizationDataStore.edit { prefs ->
-            prefs[KEY_PRESET] = state.preset.name
-            prefs[KEY_HERO_STYLE] = state.heroStyle.name
-            prefs[KEY_TIMELINE_STYLE] = state.timelineStyle.name
-            prefs[KEY_ALERT_STYLE] = state.alertStyle.name
-            prefs[KEY_CORNER_RADIUS] = state.cornerRadius.name
-            prefs[KEY_ACCENT_COLOR] = state.accentColor.name
+            writeStateToPrefs(prefs, state)
         }
+    }
+
+    private fun readStateFromPrefs(prefs: Preferences): UiCustomizationState {
+        val preset = parseEnum(prefs[KEY_PRESET], StylePreset.EXPRESSIVE)
+        val heroStyle = parseEnum(prefs[KEY_HERO_STYLE], CardStyle.SOLID_TONAL)
+        val timelineStyle = parseEnum(prefs[KEY_TIMELINE_STYLE], CardStyle.SOLID_TONAL)
+        val alertStyle = parseEnum(prefs[KEY_ALERT_STYLE], CardStyle.SOLID_TONAL)
+        val cornerRadius = parseEnum(prefs[KEY_CORNER_RADIUS], CornerRadiusOption.ULTRA_ROUNDED)
+        val accentColor = parseEnum(prefs[KEY_ACCENT_COLOR], AccentColorOption.SYSTEM_EMERALD)
+        val rawHex = prefs[KEY_CUSTOM_HEX_COLOR]
+        val customHexColor = if (rawHex != null && isValidHexColor(rawHex)) {
+            normalizeHexColor(rawHex)
+        } else {
+            DEFAULT_CUSTOM_HEX_COLOR
+        }
+
+        return UiCustomizationState(
+            preset = preset,
+            heroStyle = heroStyle,
+            timelineStyle = timelineStyle,
+            alertStyle = alertStyle,
+            cornerRadius = cornerRadius,
+            accentColor = accentColor,
+            customHexColor = customHexColor
+        )
+    }
+
+    private fun writeStateToPrefs(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        state: UiCustomizationState
+    ) {
+        prefs[KEY_PRESET] = state.preset.name
+        prefs[KEY_HERO_STYLE] = state.heroStyle.name
+        prefs[KEY_TIMELINE_STYLE] = state.timelineStyle.name
+        prefs[KEY_ALERT_STYLE] = state.alertStyle.name
+        prefs[KEY_CORNER_RADIUS] = state.cornerRadius.name
+        prefs[KEY_ACCENT_COLOR] = state.accentColor.name
+        prefs[KEY_CUSTOM_HEX_COLOR] = state.customHexColor
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String?, default: T): T {

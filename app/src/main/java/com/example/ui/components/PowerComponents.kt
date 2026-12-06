@@ -89,6 +89,7 @@ import com.example.R
 import com.example.data.CardStyle
 import com.example.data.CornerRadiusOption
 import com.example.data.UiCustomizationState
+import com.example.data.resolveAccentColors
 import com.example.model.DaySchedule
 import com.example.model.EmergencyAlert
 import com.example.model.GopAlert
@@ -488,7 +489,7 @@ fun HeroCountdownCard(
 ) {
     val powerColors = LocalPowerColors.current
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = customization.accentColor.resolvePalette(isDarkTheme)
+    val accentPalette = resolveAccentColors(customization, isDarkTheme)
     val isPowerOn = state.isPowerOn
     val isImminentOutage = state is PowerCountdownState.PowerOnUpcomingOutage &&
         state.secondsRemaining in 0L..600L
@@ -555,7 +556,7 @@ fun HeroCountdownCard(
 
     val targetPillContentColor = when {
         isImminentOutage -> if (isDarkTheme) ExpressiveWarningContainerDark else MaterialTheme.colorScheme.surface
-        isPowerOn -> if (isDarkTheme) accentPalette.container else MaterialTheme.colorScheme.surface
+        isPowerOn -> accentPalette.onAccent
         else -> if (isDarkTheme) ExpressivePowerOffContainerDark else MaterialTheme.colorScheme.surface
     }
 
@@ -942,7 +943,7 @@ fun QueueScheduleDetailCard(
     val totalOutageMinutes = daySchedule.totalOutageMinutesFor(queue)
     val powerColors = LocalPowerColors.current
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = customization.accentColor.resolvePalette(isDarkTheme)
+    val accentPalette = resolveAccentColors(customization, isDarkTheme)
     val animatedCorner by animateDpAsState(
         targetValue = customization.cornerRadius.dp,
         animationSpec = spring(
@@ -1187,7 +1188,7 @@ fun Timeline24HourBar(
     val powerColors = LocalPowerColors.current
     val isMonochrome = customization.timelineStyle == CardStyle.OUTLINE
     val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = customization.accentColor.resolvePalette(isDarkSurface)
+    val accentPalette = resolveAccentColors(customization, isDarkSurface)
     val onColor = accentPalette.accent.copy(alpha = 0.78f)
     val offColor = powerColors.powerOffAccent
     val monoDarkTrack = if (isDarkSurface) {

@@ -43,7 +43,7 @@
     <string name="action_collapse">Згорнути</string>
     <string name="action_close">Закрити</string>
     <string name="about_title">Про додаток</string>
-    <string name="about_version_badge">v2.1.0 Beta</string>
+    <string name="about_version_badge">v2.1.1 Beta</string>
     <string name="about_credits">Створено за допомогою Google AI Studio with Gemini</string>
     <string name="about_author">Автор: ItzNythira</string>
     <string name="about_license">Ліцензія: GNU Affero General Public License v3.0 (GNU AGPLv3)</string>
@@ -99,6 +99,15 @@
     <string name="accent_neon_cyan">Неоновий ціан</string>
     <string name="accent_amber_warm">Теплий бурштин</string>
     <string name="accent_violet_amethyst">Аметистовий</string>
+    <string name="accent_custom">Власний колір</string>
+    <string name="custom_color_dialog_title">Власний колір</string>
+    <string name="custom_color_hex_label">HEX-код кольору</string>
+    <string name="custom_color_hex_error">Введіть 6 символів (напр. #1565C0)</string>
+    <string name="custom_color_presets_label">Швидкі відтінки</string>
+    <string name="custom_color_preview_label">Попередній перегляд</string>
+    <string name="custom_color_preview_pill">Світло є • Черга 1.1</string>
+    <string name="action_apply">Застосувати</string>
+    <string name="widget_description">Статус електроенергії, час перемикання та сигнал тривоги на Черкащині</string>
     <string name="style_solid">Заливка</string>
     <string name="style_outline">Контур</string>
     <string name="style_gradient">Градієнт</string>
