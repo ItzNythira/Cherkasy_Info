@@ -75,6 +75,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AccentColorOption
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
 import com.example.data.CardStyle
@@ -95,6 +96,7 @@ fun SettingsBottomSheet(
     onSetNotificationsEnabled: (Boolean) -> Unit,
     onSetLeadMinutes: (Int) -> Unit,
     onUpdatePreset: (StylePreset) -> Unit,
+    onUpdateAccentColor: (AccentColorOption) -> Unit = {},
     onUpdateCustomization: ((UiCustomizationState) -> UiCustomizationState) -> Unit,
     onResetCustomization: () -> Unit,
     onResetAllSettings: () -> Unit,
@@ -626,6 +628,11 @@ fun SettingsBottomSheet(
                         onSelect = { corner ->
                             onUpdateCustomization { it.copy(cornerRadius = corner) }
                         }
+                    )
+
+                    AccentColorPickerRow(
+                        selectedAccent = uiCustomization.accentColor,
+                        onSelectAccent = onUpdateAccentColor
                     )
 
                     val resetCustomizationShape = RoundedCornerShape(16.dp)

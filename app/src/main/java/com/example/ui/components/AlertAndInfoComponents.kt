@@ -3,11 +3,16 @@ package com.example.ui.components
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -55,9 +61,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,6 +79,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.AccentColorOption
 import com.example.data.CardStyle
 import com.example.data.UiCustomizationState
 import com.example.model.AirAlertStatus
@@ -81,6 +96,8 @@ fun AirAlertStatusPill(
     customization: UiCustomizationState = UiCustomizationState()
 ) {
     val powerColors = LocalPowerColors.current
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accentPalette = customization.accentColor.resolvePalette(isDarkTheme)
     val isOutlineMode = customization.alertStyle == CardStyle.OUTLINE
 
     val targetContainerColor = if (isOutlineMode) {
@@ -88,7 +105,7 @@ fun AirAlertStatusPill(
     } else {
         when (status) {
             is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.surfaceContainerHigh
-            is AirAlertStatus.Green -> powerColors.powerOnContainer.copy(alpha = 0.78f)
+            is AirAlertStatus.Green -> accentPalette.container.copy(alpha = 0.78f)
             is AirAlertStatus.Yellow -> powerColors.emergencyContainer
             is AirAlertStatus.Red -> powerColors.powerOffContainer
         }
@@ -98,14 +115,14 @@ fun AirAlertStatusPill(
     } else {
         when (status) {
             is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
-            is AirAlertStatus.Green -> powerColors.onPowerOnContainer
+            is AirAlertStatus.Green -> accentPalette.onContainer
             is AirAlertStatus.Yellow -> powerColors.onEmergencyContainer
             is AirAlertStatus.Red -> powerColors.onPowerOffContainer
         }
     }
     val targetAccentColor = when (status) {
         is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.outline
-        is AirAlertStatus.Green -> powerColors.powerOnAccent
+        is AirAlertStatus.Green -> accentPalette.accent
         is AirAlertStatus.Yellow -> powerColors.emergencyAccent
         is AirAlertStatus.Red -> powerColors.powerOffAccent
     }
@@ -169,7 +186,11 @@ fun AirAlertStatusPill(
     }
 
     val borderStroke = if (isOutlineMode) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        if (status is AirAlertStatus.Green) {
+            BorderStroke(1.5.dp, accentColor)
+        } else {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        }
     } else {
         BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
     }
@@ -596,6 +617,118 @@ fun SupportDeveloperBottomSheet(
                     text = stringResource(R.string.action_close),
                     style = MaterialTheme.typography.labelLarge
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun AccentColorPickerRow(
+    selectedAccent: AccentColorOption,
+    onSelectAccent: (AccentColorOption) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("accent_color_picker_row")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.customization_accent_label),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = selectedAccent.labelUk,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = selectedAccent.chipColor(isDarkTheme)
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            AccentColorOption.entries.forEach { option ->
+                val isSelected = option == selectedAccent
+                val chipFill = option.chipColor(isDarkTheme)
+                val checkmarkTint = if (chipFill.luminance() > 0.45f) {
+                    Color.Black
+                } else {
+                    Color.White
+                }
+                val ringColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "accent_ring_${option.name}"
+                )
+                val ringWidth by animateDpAsState(
+                    targetValue = if (isSelected) 2.5.dp else 1.dp,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "accent_ring_width_${option.name}"
+                )
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .semantics {
+                            this.role = Role.RadioButton
+                            this.selected = isSelected
+                            this.contentDescription = option.labelUk
+                        }
+                        .expressiveClick {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectAccent(option)
+                        }
+                        .testTag("accent_chip_${option.name.lowercase()}")
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = chipFill,
+                        border = BorderStroke(ringWidth, ringColor),
+                        tonalElevation = if (isSelected) 4.dp else 0.dp,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = isSelected,
+                                enter = fadeIn(spring()) + scaleIn(spring()),
+                                exit = fadeOut(spring()) + scaleOut(spring())
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = checkmarkTint,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

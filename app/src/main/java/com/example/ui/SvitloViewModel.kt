@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AccentColorOption
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
 import com.example.data.CustomizationManager
@@ -371,6 +372,12 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
     fun updatePreset(preset: StylePreset) {
         viewModelScope.launch {
             customizationManager.updatePreset(preset)
+        }
+    }
+
+    fun updateAccentColor(accentColor: AccentColorOption) {
+        viewModelScope.launch {
+            customizationManager.updateAccentColor(accentColor)
         }
     }
 

@@ -43,7 +43,7 @@
     <string name="action_collapse">Згорнути</string>
     <string name="action_close">Закрити</string>
     <string name="about_title">Про додаток</string>
-    <string name="about_version_badge">v2.0.0 Beta</string>
+    <string name="about_version_badge">v2.1.0 Beta</string>
     <string name="about_credits">Створено за допомогою Google AI Studio with Gemini</string>
     <string name="about_author">Автор: ItzNythira</string>
     <string name="about_license">Ліцензія: GNU Affero General Public License v3.0 (GNU AGPLv3)</string>
@@ -94,6 +94,11 @@
     <string name="customization_timeline_label">Шкала 24 год</string>
     <string name="customization_alert_label">Плашка тривоги</string>
     <string name="customization_corner_label">Форма кутів</string>
+    <string name="customization_accent_label">Колірний акцент застосунку</string>
+    <string name="accent_system_emerald">Смарагдовий</string>
+    <string name="accent_neon_cyan">Неоновий ціан</string>
+    <string name="accent_amber_warm">Теплий бурштин</string>
+    <string name="accent_violet_amethyst">Аметистовий</string>
     <string name="style_solid">Заливка</string>
     <string name="style_outline">Контур</string>
     <string name="style_gradient">Градієнт</string>

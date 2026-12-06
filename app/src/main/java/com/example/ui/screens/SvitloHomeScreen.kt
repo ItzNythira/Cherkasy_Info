@@ -114,6 +114,8 @@ fun SvitloHomeScreen(
     }
 
     val currentMinuteOfDay = nowKyiv.hour * 60 + nowKyiv.minute
+    val isAirAlertActive = airAlertStatus is AirAlertStatus.Red ||
+        airAlertStatus is AirAlertStatus.Yellow
     var showQueueSelectorSheet by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -306,6 +308,7 @@ fun SvitloHomeScreen(
                                 HeroCountdownCard(
                                     state = countdownState,
                                     customization = uiCustomization,
+                                    isAirAlertActive = isAirAlertActive,
                                     onClick = { showQueueSelectorSheet = true }
                                 )
                             }
@@ -463,7 +466,8 @@ fun SvitloHomeScreen(
                                                     } else {
                                                         null
                                                     },
-                                                    customization = uiCustomization
+                                                    customization = uiCustomization,
+                                                    isAirAlertActive = isAirAlertActive
                                                 )
                                             }
                                         }

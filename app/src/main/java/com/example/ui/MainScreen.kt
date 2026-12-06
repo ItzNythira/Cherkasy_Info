@@ -251,6 +251,7 @@ fun MainScreen(
             onSetNotificationsEnabled = viewModel::setNotificationsEnabled,
             onSetLeadMinutes = viewModel::setNotifyLeadMinutes,
             onUpdatePreset = viewModel::updatePreset,
+            onUpdateAccentColor = viewModel::updateAccentColor,
             onUpdateCustomization = viewModel::updateCustomization,
             onResetCustomization = viewModel::resetUiCustomization,
             onResetAllSettings = viewModel::resetAllPreferences,

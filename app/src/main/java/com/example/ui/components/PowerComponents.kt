@@ -482,11 +482,13 @@ fun NetworkErrorBanner(
 fun HeroCountdownCard(
     state: PowerCountdownState,
     customization: UiCustomizationState = UiCustomizationState(),
+    isAirAlertActive: Boolean = false,
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val powerColors = LocalPowerColors.current
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accentPalette = customization.accentColor.resolvePalette(isDarkTheme)
     val isPowerOn = state.isPowerOn
     val isImminentOutage = state is PowerCountdownState.PowerOnUpcomingOutage &&
         state.secondsRemaining in 0L..600L
@@ -513,17 +515,17 @@ fun HeroCountdownCard(
 
     val tonalContainer = when {
         isImminentOutage -> if (isDarkTheme) ExpressiveWarningContainerDark else ExpressiveWarningContainerLight
-        isPowerOn -> if (isDarkTheme) ExpressivePowerOnContainerDark else ExpressivePowerOnContainerLight
+        isPowerOn -> accentPalette.container
         else -> if (isDarkTheme) ExpressivePowerOffContainerDark else ExpressivePowerOffContainerLight
     }
     val tonalContent = when {
         isImminentOutage -> if (isDarkTheme) ExpressiveOnWarningContainerDark else ExpressiveOnWarningContainerLight
-        isPowerOn -> if (isDarkTheme) ExpressiveOnPowerOnContainerDark else ExpressiveOnPowerOnContainerLight
+        isPowerOn -> accentPalette.onContainer
         else -> if (isDarkTheme) ExpressiveOnPowerOffContainerDark else ExpressiveOnPowerOffContainerLight
     }
     val tonalAccent = when {
         isImminentOutage -> if (isDarkTheme) ExpressiveWarningAccentDark else ExpressiveWarningAccentLight
-        isPowerOn -> if (isDarkTheme) ExpressivePowerOnAccentDark else ExpressivePowerOnAccentLight
+        isPowerOn -> accentPalette.accent
         else -> if (isDarkTheme) ExpressivePowerOffAccentDark else ExpressivePowerOffAccentLight
     }
 
@@ -538,7 +540,7 @@ fun HeroCountdownCard(
         CardStyle.OUTLINE -> MaterialTheme.colorScheme.surface
         CardStyle.GRADIENT -> when {
             isImminentOutage -> tonalContainer.copy(alpha = 0.78f)
-            isPowerOn -> powerColors.powerOnContainerEnd
+            isPowerOn -> accentPalette.containerEnd
             else -> powerColors.powerOffContainerEnd
         }
     }
@@ -553,7 +555,7 @@ fun HeroCountdownCard(
 
     val targetPillContentColor = when {
         isImminentOutage -> if (isDarkTheme) ExpressiveWarningContainerDark else MaterialTheme.colorScheme.surface
-        isPowerOn -> if (isDarkTheme) ExpressivePowerOnContainerDark else MaterialTheme.colorScheme.surface
+        isPowerOn -> if (isDarkTheme) accentPalette.container else MaterialTheme.colorScheme.surface
         else -> if (isDarkTheme) ExpressivePowerOffContainerDark else MaterialTheme.colorScheme.surface
     }
 
@@ -584,7 +586,12 @@ fun HeroCountdownCard(
     )
 
     val cardBorder = if (customization.heroStyle == CardStyle.OUTLINE) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        val outlineBorderColor = if (isPowerOn) {
+            accentColor
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        }
+        BorderStroke(1.5.dp, outlineBorderColor)
     } else {
         BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
     }
@@ -807,10 +814,25 @@ fun HeroCountdownCard(
             if (state is PowerCountdownState.PowerOnUpcomingOutage ||
                 state is PowerCountdownState.PowerOffUntilOn
             ) {
+                val targetWaveColor = if (
+                    isPowerOn &&
+                    !isImminentOutage &&
+                    isAirAlertActive &&
+                    customization.heroStyle != CardStyle.OUTLINE
+                ) {
+                    powerColors.emergencyAccent
+                } else {
+                    accentColor
+                }
+                val waveFillColor by animateColorAsState(
+                    targetValue = targetWaveColor,
+                    animationSpec = expressiveSpringColor,
+                    label = "hero_wave_fill_color"
+                )
                 ExpressiveIntervalProgressBar(
                     progress = animatedProgress,
                     trackColor = contentColor.copy(alpha = 0.14f),
-                    fillColor = accentColor
+                    fillColor = waveFillColor
                 )
             }
         }
@@ -913,11 +935,14 @@ fun QueueScheduleDetailCard(
     daySchedule: DaySchedule,
     currentMinuteOfDay: Int?,
     customization: UiCustomizationState = UiCustomizationState(),
+    isAirAlertActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val intervals = daySchedule.intervalsFor(queue)
     val totalOutageMinutes = daySchedule.totalOutageMinutesFor(queue)
     val powerColors = LocalPowerColors.current
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accentPalette = customization.accentColor.resolvePalette(isDarkTheme)
     val animatedCorner by animateDpAsState(
         targetValue = customization.cornerRadius.dp,
         animationSpec = spring(
@@ -966,7 +991,7 @@ fun QueueScheduleDetailCard(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (totalOutageMinutes == 0) {
-                            powerColors.powerOnAccent
+                            accentPalette.accent
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
@@ -976,7 +1001,7 @@ fun QueueScheduleDetailCard(
                 Surface(
                     shape = CircleShape,
                     color = if (totalOutageMinutes == 0) {
-                        powerColors.powerOnContainer
+                        accentPalette.container
                     } else {
                         MaterialTheme.colorScheme.secondaryContainer
                     }
@@ -985,7 +1010,7 @@ fun QueueScheduleDetailCard(
                         text = if (totalOutageMinutes == 0) "0 год" else formatDurationMinutesUk(totalOutageMinutes),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (totalOutageMinutes == 0) {
-                            powerColors.onPowerOnContainer
+                            accentPalette.onContainer
                         } else {
                             MaterialTheme.colorScheme.onSecondaryContainer
                         },
@@ -998,7 +1023,8 @@ fun QueueScheduleDetailCard(
             Timeline24HourBar(
                 intervals = intervals,
                 currentMinuteOfDay = currentMinuteOfDay,
-                customization = customization
+                customization = customization,
+                isAirAlertActive = isAirAlertActive
             )
 
             // Grouped outage intervals container (M3 Expressive nested grouping)
@@ -1017,7 +1043,7 @@ fun QueueScheduleDetailCard(
                     if (intervals.isEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = powerColors.powerOnContainer.copy(alpha = 0.65f),
+                            color = accentPalette.container.copy(alpha = 0.65f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1028,13 +1054,13 @@ fun QueueScheduleDetailCard(
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = null,
-                                    tint = powerColors.powerOnAccent,
+                                    tint = accentPalette.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = "Світло буде протягом усієї доби",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = powerColors.onPowerOnContainer
+                                    color = accentPalette.onContainer
                                 )
                             }
                         }
@@ -1155,12 +1181,14 @@ fun Timeline24HourBar(
     intervals: List<OutageInterval>,
     currentMinuteOfDay: Int?,
     customization: UiCustomizationState = UiCustomizationState(),
+    isAirAlertActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val powerColors = LocalPowerColors.current
     val isMonochrome = customization.timelineStyle == CardStyle.OUTLINE
     val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val onColor = powerColors.powerOnAccent.copy(alpha = 0.78f)
+    val accentPalette = customization.accentColor.resolvePalette(isDarkSurface)
+    val onColor = accentPalette.accent.copy(alpha = 0.78f)
     val offColor = powerColors.powerOffAccent
     val monoDarkTrack = if (isDarkSurface) {
         MaterialTheme.colorScheme.surfaceContainerLowest
@@ -1175,10 +1203,10 @@ fun Timeline24HourBar(
     }
     val markerColor = MaterialTheme.colorScheme.onSurface
     val markerRingColor = MaterialTheme.colorScheme.surface
-    val markerGlowDotColor = if (isMonochrome) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        powerColors.emergencyAccent
+    val markerGlowDotColor = when {
+        isMonochrome -> accentPalette.accent
+        isAirAlertActive -> powerColors.emergencyAccent
+        else -> accentPalette.accent
     }
 
     val containerCornerTarget = when (customization.cornerRadius) {
@@ -1211,7 +1239,7 @@ fun Timeline24HourBar(
             MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
         },
         border = if (isMonochrome) {
-            BorderStroke(1.2.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            BorderStroke(1.5.dp, accentPalette.accent)
         } else {
             null
         },
