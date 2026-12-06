@@ -370,29 +370,33 @@ private fun LifecycleAwareDimapCard(
                                         isPageLoading = false
                                     }
 
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest?
-                    ): Boolean {
-                        val uri = request?.url ?: return true
-                        val scheme = uri.scheme?.lowercase() ?: return true
-                        val host = uri.host?.lowercase() ?: ""
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: WebResourceRequest?
+                                    ): Boolean {
+                                        val uri = request?.url ?: return true
+                                        val scheme = uri.scheme?.lowercase() ?: return true
+                                        val host = uri.host?.lowercase() ?: ""
 
-                        if (scheme == "https" && (host == "dimap.live" || host.endsWith(".dimap.live"))) {
-                            return false
-                        }
+                                        if (scheme == "https" &&
+                                            (host == "dimap.live" || host.endsWith(".dimap.live"))
+                                        ) {
+                                            return false
+                                        }
 
-                        if (scheme == "http" || scheme == "https") {
-                            try {
-                                view?.context?.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
-                                )
-                            } catch (_: Exception) {
-                            }
-                        }
+                                        if (scheme == "http" || scheme == "https") {
+                                            try {
+                                                val externalIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                }
+                                                view?.context?.startActivity(externalIntent)
+                                            } catch (_: Exception) {
+                                                // Ignore safely if no browser activity is available
+                                            }
+                                        }
 
-                        return true
-                    }
+                                        return true
+                                    }
 
                                     override fun onRenderProcessGone(
                                         view: WebView?,

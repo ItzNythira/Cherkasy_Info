@@ -64,41 +64,6 @@ class SvitloAppWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_MANUAL_REFRESH) {
-            val pendingResult = goAsync()
-            val appContext = context.applicationContext
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                try {
-                    val powerRepository = PowerRepository(appContext)
-                    val warningRepository = WarningRepository(appContext)
-                    runCatching { powerRepository.fetchAndCacheLatest() }
-                        .onFailure { Log.w(TAG, "Widget manual power refresh failed", it) }
-                    runCatching { warningRepository.refreshSitrepOnly() }
-                        .onFailure { Log.w(TAG, "Widget manual alert refresh failed", it) }
-
-                    val manager = AppWidgetManager.getInstance(appContext)
-                    val ids = manager.getAppWidgetIds(
-                        ComponentName(appContext, SvitloAppWidgetProvider::class.java)
-                    )
-                    if (ids.isNotEmpty()) {
-                        renderWidgets(
-                            context = appContext,
-                            appWidgetManager = manager,
-                            appWidgetIds = ids
-                        )
-                    }
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Failed during manual widget refresh", t)
-                } finally {
-                    pendingResult.finish()
-                }
-            }
-            return
-        }
-        super.onReceive(context, intent)
-    }
-
     private suspend fun renderWidgets(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -141,7 +106,21 @@ class SvitloAppWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "SvitloWidgetProvider"
-        const val ACTION_MANUAL_REFRESH = "com.example.widget.ACTION_MANUAL_REFRESH"
+
+        internal suspend fun refreshWidgetViewsNow(context: Context) {
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext) ?: return
+            val ids = manager.getAppWidgetIds(
+                ComponentName(appContext, SvitloAppWidgetProvider::class.java)
+            )
+            if (ids.isNotEmpty()) {
+                SvitloAppWidgetProvider().renderWidgets(
+                    context = appContext,
+                    appWidgetManager = manager,
+                    appWidgetIds = ids
+                )
+            }
+        }
 
         fun updateAllWidgets(context: Context) {
             runCatching {
@@ -213,9 +192,9 @@ class SvitloAppWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, launchPendingIntent)
 
-            // Refresh button tap -> manual widget refresh broadcast
-            val refreshIntent = Intent(context, SvitloAppWidgetProvider::class.java).apply {
-                action = ACTION_MANUAL_REFRESH
+            // Refresh button tap -> explicit non-exported WidgetRefreshReceiver
+            val refreshIntent = Intent(WidgetRefreshReceiver.ACTION_MANUAL_REFRESH).apply {
+                component = ComponentName(context, WidgetRefreshReceiver::class.java)
             }
             val refreshPendingIntent = PendingIntent.getBroadcast(
                 context,
