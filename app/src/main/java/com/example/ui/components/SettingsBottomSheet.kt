@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -154,6 +155,7 @@ fun SettingsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = null,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.testTag("settings_bottom_sheet")
@@ -162,10 +164,11 @@ fun SettingsBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
         ) {
             // Header
             Row(
@@ -793,9 +796,9 @@ fun SettingsBottomSheet(
                         contentColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
                             .clip(resetCustomizationShape)
                             .expressiveClick(onClick = onResetCustomization)
-                            .minimumInteractiveComponentSize()
                             .testTag("settings_reset_customization_button")
                     ) {
                         Row(
@@ -829,12 +832,12 @@ fun SettingsBottomSheet(
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
                     .clip(actionCardShape)
                     .expressiveClick {
                         onDismiss()
                         onOpenSupport()
                     }
-                    .minimumInteractiveComponentSize()
                     .testTag("settings_support_button")
             ) {
                 Row(
@@ -871,12 +874,12 @@ fun SettingsBottomSheet(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
                     .clip(actionCardShape)
                     .expressiveClick {
                         onDismiss()
                         onOpenAbout()
                     }
-                    .minimumInteractiveComponentSize()
                     .testTag("settings_open_about_button")
             ) {
                 Row(
@@ -915,9 +918,9 @@ fun SettingsBottomSheet(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
                     .clip(actionCardShape)
                     .expressiveClick { showResetAllDialog = true }
-                    .minimumInteractiveComponentSize()
                     .testTag("settings_reset_all_button")
             ) {
                 Row(

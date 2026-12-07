@@ -689,9 +689,9 @@ private fun WarningPostCard(
                             null
                         },
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(CircleShape)
                             .expressiveClick { isExpanded = !isExpanded }
-                            .minimumInteractiveComponentSize()
                             .testTag("toggle_expand_post_${post.id}")
                     ) {
                         Row(

@@ -84,9 +84,9 @@ fun CompactQueueDropdownButton(
             }
         ),
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(18.dp))
             .expressiveClick(onClick = onClick)
-            .minimumInteractiveComponentSize()
             .testTag("queue_dropdown_button")
     ) {
         Row(
@@ -265,9 +265,9 @@ private fun QueueGridOptionCard(
             }
         ),
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(18.dp))
             .expressiveClick(onClick = onClick)
-            .minimumInteractiveComponentSize()
             .testTag("queue_grid_item_$queue")
     ) {
         Row(

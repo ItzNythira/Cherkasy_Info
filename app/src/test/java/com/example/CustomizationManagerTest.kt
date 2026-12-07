@@ -11,6 +11,9 @@ import com.example.data.DARK_BACKGROUND_GRADIENT_PRESETS
 import com.example.data.DEFAULT_BG_PRIMARY_HEX
 import com.example.data.DEFAULT_BG_SECONDARY_HEX
 import com.example.data.DEFAULT_CUSTOM_HEX_COLOR
+import com.example.data.DEFAULT_POWER_OFF_HEX
+import com.example.data.DEFAULT_POWER_ON_HEX
+import com.example.data.DEFAULT_POWER_WARNING_HEX
 import com.example.data.StylePreset
 import com.example.data.UiCustomizationState
 import com.example.data.contrastColorFor
@@ -19,6 +22,9 @@ import com.example.data.normalizeHexColor
 import com.example.data.resolveAccentColors
 import com.example.data.resolveBackgroundPrimaryColor
 import com.example.data.resolveBackgroundSecondaryColor
+import com.example.data.resolvePowerOffColors
+import com.example.data.resolvePowerOnColors
+import com.example.data.resolvePowerWarningColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,6 +46,9 @@ class CustomizationManagerTest {
         assertEquals(BackgroundMode.SYSTEM, state.bgMode)
         assertEquals(DEFAULT_BG_PRIMARY_HEX, state.bgPrimaryHex)
         assertEquals(DEFAULT_BG_SECONDARY_HEX, state.bgSecondaryHex)
+        assertEquals(DEFAULT_POWER_ON_HEX, state.powerOnColorHex)
+        assertEquals(DEFAULT_POWER_WARNING_HEX, state.powerWarningColorHex)
+        assertEquals(DEFAULT_POWER_OFF_HEX, state.powerOffColorHex)
     }
 
     @Test
@@ -150,5 +159,41 @@ class CustomizationManagerTest {
         )
         assertEquals(Color(0xFF121216), resolveBackgroundPrimaryColor(invalidFallbackState))
         assertEquals(Color(0xFF1E1F28), resolveBackgroundSecondaryColor(invalidFallbackState))
+    }
+
+    @Test
+    fun powerStateColorResolvers_respectCustomHexAndFallbacks() {
+        val defaultState = UiCustomizationState()
+        val defaultOn = resolvePowerOnColors(defaultState, isDarkTheme = false)
+        assertEquals(Color(0xFF2E7D32), defaultOn.accent)
+        val defaultWarn = resolvePowerWarningColors(defaultState, isDarkTheme = true)
+        assertEquals(Color(0xFFFFB74D), defaultWarn.accent)
+        val defaultOff = resolvePowerOffColors(defaultState, isDarkTheme = false)
+        assertEquals(Color(0xFFD32F2F), defaultOff.accent)
+
+        val customState = UiCustomizationState(
+            powerOnColorHex = "#00E5FF",
+            powerWarningColorHex = "#BA68C8",
+            powerOffColorHex = "#AD1457"
+        )
+        val customOn = resolvePowerOnColors(customState, isDarkTheme = true)
+        assertEquals(Color(0xFF00E5FF), customOn.accent)
+        assertEquals(Color(0xFF111318), customOn.onAccent)
+
+        val customWarn = resolvePowerWarningColors(customState, isDarkTheme = false)
+        assertEquals(Color(0xFFBA68C8), customWarn.accent)
+
+        val customOff = resolvePowerOffColors(customState, isDarkTheme = false)
+        assertEquals(Color(0xFFAD1457), customOff.accent)
+        assertEquals(Color(0xFFFFFFFF), customOff.onAccent)
+
+        val invalidState = UiCustomizationState(
+            powerOnColorHex = "BAD",
+            powerWarningColorHex = "NOPE",
+            powerOffColorHex = "ERR"
+        )
+        assertEquals(Color(0xFF2E7D32), resolvePowerOnColors(invalidState, isDarkTheme = false).accent)
+        assertEquals(Color(0xFFE65100), resolvePowerWarningColors(invalidState, isDarkTheme = false).accent)
+        assertEquals(Color(0xFFD32F2F), resolvePowerOffColors(invalidState, isDarkTheme = false).accent)
     }
 }

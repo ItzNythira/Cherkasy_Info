@@ -355,20 +355,20 @@ fun EmergencyAlertBanner(
             val powerColors = LocalPowerColors.current
             var isExpanded by rememberSaveable(alert.postId) { mutableStateOf(false) }
 
+            val bannerShape = RoundedCornerShape(24.dp)
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = bannerShape,
                 color = powerColors.emergencyContainer,
                 contentColor = powerColors.onEmergencyContainer,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = powerColors.emergencyAccent.copy(alpha = 0.45f)
+                ),
                 tonalElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(bannerShape)
                     .expressiveClick { isExpanded = !isExpanded }
-                    .border(
-                        width = 1.dp,
-                        color = powerColors.emergencyAccent.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(24.dp)
-                    )
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioLowBouncy,
@@ -490,20 +490,20 @@ fun GopAlertBanner(
             val accentColor = MaterialTheme.colorScheme.secondary
             var isExpanded by rememberSaveable(gop.timestampIso) { mutableStateOf(false) }
 
+            val gopBannerShape = RoundedCornerShape(24.dp)
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = gopBannerShape,
                 color = containerColor,
                 contentColor = contentColor,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = accentColor.copy(alpha = 0.35f)
+                ),
                 tonalElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(gopBannerShape)
                     .expressiveClick { isExpanded = !isExpanded }
-                    .border(
-                        width = 1.dp,
-                        color = accentColor.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(24.dp)
-                    )
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioLowBouncy,
@@ -816,9 +816,6 @@ fun HeroCountdownCard(
             .fillMaxWidth()
             .clip(cardShape)
             .expressiveClick(onClick = onClick)
-            .background(
-                brush = Brush.linearGradient(colors = listOf(startColor, endColor))
-            )
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioLowBouncy,
@@ -830,6 +827,11 @@ fun HeroCountdownCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(cardShape)
+                .background(
+                    brush = Brush.linearGradient(colors = listOf(startColor, endColor)),
+                    shape = cardShape
+                )
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

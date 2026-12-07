@@ -22,6 +22,9 @@ private val Context.customizationDataStore: DataStore<Preferences> by preference
 const val DEFAULT_CUSTOM_HEX_COLOR = "#1565C0"
 const val DEFAULT_BG_PRIMARY_HEX = "#121216"
 const val DEFAULT_BG_SECONDARY_HEX = "#1E1F28"
+const val DEFAULT_POWER_ON_HEX = "#2E7D32"
+const val DEFAULT_POWER_WARNING_HEX = "#E65100"
+const val DEFAULT_POWER_OFF_HEX = "#D32F2F"
 private val HEX_COLOR_REGEX = Regex("^#[0-9A-Fa-f]{6}$")
 
 fun contrastColorFor(background: Color): Color {
@@ -252,6 +255,114 @@ fun resolveAccentColors(
     )
 }
 
+private fun resolvePaletteFromHex(
+    hex: String,
+    fallbackColor: Color,
+    isDarkTheme: Boolean
+): AccentPaletteColors {
+    val parsed = parseHexColorOrNull(hex) ?: fallbackColor
+    val effectiveAccent = if (isDarkTheme && parsed.luminance() < 0.12f) {
+        lerp(parsed, Color.White, 0.38f)
+    } else {
+        parsed
+    }
+    return if (isDarkTheme) {
+        AccentPaletteColors(
+            container = if (parsed.luminance() < 0.12f) {
+                parsed
+            } else {
+                lerp(Color(0xFF12151B), parsed, 0.28f)
+            },
+            containerEnd = lerp(Color(0xFF12151B), parsed, 0.42f),
+            onContainer = lerp(Color(0xFFFFFFFF), effectiveAccent, 0.16f),
+            accent = effectiveAccent,
+            onAccent = contrastColorFor(effectiveAccent)
+        )
+    } else {
+        AccentPaletteColors(
+            container = lerp(Color(0xFFF6F8FC), parsed, 0.20f),
+            containerEnd = lerp(Color(0xFFF6F8FC), parsed, 0.10f),
+            onContainer = lerp(Color(0xFF111318), parsed, 0.30f),
+            accent = parsed,
+            onAccent = contrastColorFor(parsed)
+        )
+    }
+}
+
+fun resolvePowerOnColors(
+    state: UiCustomizationState,
+    isDarkTheme: Boolean
+): AccentPaletteColors {
+    if (state.powerOnColorHex.equals(DEFAULT_POWER_ON_HEX, ignoreCase = true)) {
+        return resolveAccentColors(state, isDarkTheme)
+    }
+    return resolvePaletteFromHex(
+        hex = state.powerOnColorHex,
+        fallbackColor = if (isDarkTheme) Color(0xFF143D29) else Color(0xFF2E7D32),
+        isDarkTheme = isDarkTheme
+    )
+}
+
+fun resolvePowerWarningColors(
+    state: UiCustomizationState,
+    isDarkTheme: Boolean
+): AccentPaletteColors {
+    if (state.powerWarningColorHex.equals(DEFAULT_POWER_WARNING_HEX, ignoreCase = true)) {
+        return if (isDarkTheme) {
+            AccentPaletteColors(
+                container = Color(0xFF4A2E0B),
+                containerEnd = Color(0xFF6E3007),
+                onContainer = Color(0xFFFFE2BA),
+                accent = Color(0xFFFFB74D),
+                onAccent = Color(0xFF111318)
+            )
+        } else {
+            AccentPaletteColors(
+                container = Color(0xFFFFE5B8),
+                containerEnd = Color(0xFFFFF2DB),
+                onContainer = Color(0xFF3E2200),
+                accent = Color(0xFFE65100),
+                onAccent = Color(0xFFFFFFFF)
+            )
+        }
+    }
+    return resolvePaletteFromHex(
+        hex = state.powerWarningColorHex,
+        fallbackColor = if (isDarkTheme) Color(0xFFFFB74D) else Color(0xFFE65100),
+        isDarkTheme = isDarkTheme
+    )
+}
+
+fun resolvePowerOffColors(
+    state: UiCustomizationState,
+    isDarkTheme: Boolean
+): AccentPaletteColors {
+    if (state.powerOffColorHex.equals(DEFAULT_POWER_OFF_HEX, ignoreCase = true)) {
+        return if (isDarkTheme) {
+            AccentPaletteColors(
+                container = Color(0xFF4A1818),
+                containerEnd = Color(0xFF31191D),
+                onContainer = Color(0xFFFFDAD6),
+                accent = Color(0xFFFF857D),
+                onAccent = Color(0xFF111318)
+            )
+        } else {
+            AccentPaletteColors(
+                container = Color(0xFFFFDAD6),
+                containerEnd = Color(0xFFF9EBD8),
+                onContainer = Color(0xFF4A100D),
+                accent = Color(0xFFD32F2F),
+                onAccent = Color(0xFFFFFFFF)
+            )
+        }
+    }
+    return resolvePaletteFromHex(
+        hex = state.powerOffColorHex,
+        fallbackColor = if (isDarkTheme) Color(0xFF4A1818) else Color(0xFFD32F2F),
+        isDarkTheme = isDarkTheme
+    )
+}
+
 data class UiCustomizationState(
     val preset: StylePreset = StylePreset.EXPRESSIVE,
     val heroStyle: CardStyle = CardStyle.SOLID_TONAL,
@@ -262,7 +373,10 @@ data class UiCustomizationState(
     val customHexColor: String = DEFAULT_CUSTOM_HEX_COLOR,
     val bgMode: BackgroundMode = BackgroundMode.SYSTEM,
     val bgPrimaryHex: String = DEFAULT_BG_PRIMARY_HEX,
-    val bgSecondaryHex: String = DEFAULT_BG_SECONDARY_HEX
+    val bgSecondaryHex: String = DEFAULT_BG_SECONDARY_HEX,
+    val powerOnColorHex: String = DEFAULT_POWER_ON_HEX,
+    val powerWarningColorHex: String = DEFAULT_POWER_WARNING_HEX,
+    val powerOffColorHex: String = DEFAULT_POWER_OFF_HEX
 )
 
 fun resolveBackgroundPrimaryColor(state: UiCustomizationState): Color {
@@ -286,6 +400,9 @@ class CustomizationManager(private val context: Context) {
         private val KEY_BG_MODE = stringPreferencesKey("bg_mode")
         private val KEY_BG_PRIMARY_HEX = stringPreferencesKey("bg_primary_hex")
         private val KEY_BG_SECONDARY_HEX = stringPreferencesKey("bg_secondary_hex")
+        private val KEY_POWER_ON_COLOR_HEX = stringPreferencesKey("power_on_color_hex")
+        private val KEY_POWER_WARNING_COLOR_HEX = stringPreferencesKey("power_warning_color_hex")
+        private val KEY_POWER_OFF_COLOR_HEX = stringPreferencesKey("power_off_color_hex")
 
         fun stateForPreset(preset: StylePreset): UiCustomizationState {
             return when (preset) {
@@ -328,7 +445,10 @@ class CustomizationManager(private val context: Context) {
                 customHexColor = current.customHexColor,
                 bgMode = current.bgMode,
                 bgPrimaryHex = current.bgPrimaryHex,
-                bgSecondaryHex = current.bgSecondaryHex
+                bgSecondaryHex = current.bgSecondaryHex,
+                powerOnColorHex = current.powerOnColorHex,
+                powerWarningColorHex = current.powerWarningColorHex,
+                powerOffColorHex = current.powerOffColorHex
             )
         }
     }
@@ -385,6 +505,33 @@ class CustomizationManager(private val context: Context) {
         }
     }
 
+    suspend fun updatePowerOnColorHex(hex: String) {
+        val normalized = normalizeHexColor(hex)
+        if (!isValidHexColor(normalized)) return
+        updateCustomization { current ->
+            current.copy(
+                powerOnColorHex = normalized,
+                accentColor = AccentColorOption.SYSTEM_EMERALD
+            )
+        }
+    }
+
+    suspend fun updatePowerWarningColorHex(hex: String) {
+        val normalized = normalizeHexColor(hex)
+        if (!isValidHexColor(normalized)) return
+        updateCustomization { current ->
+            current.copy(powerWarningColorHex = normalized)
+        }
+    }
+
+    suspend fun updatePowerOffColorHex(hex: String) {
+        val normalized = normalizeHexColor(hex)
+        if (!isValidHexColor(normalized)) return
+        updateCustomization { current ->
+            current.copy(powerOffColorHex = normalized)
+        }
+    }
+
     suspend fun updateCustomization(transform: (UiCustomizationState) -> UiCustomizationState) {
         context.customizationDataStore.edit { prefs ->
             val current = readStateFromPrefs(prefs)
@@ -430,6 +577,25 @@ class CustomizationManager(private val context: Context) {
             DEFAULT_BG_SECONDARY_HEX
         }
 
+        val rawPowerOn = prefs[KEY_POWER_ON_COLOR_HEX]
+        val powerOnColorHex = if (rawPowerOn != null && isValidHexColor(rawPowerOn)) {
+            normalizeHexColor(rawPowerOn)
+        } else {
+            DEFAULT_POWER_ON_HEX
+        }
+        val rawPowerWarning = prefs[KEY_POWER_WARNING_COLOR_HEX]
+        val powerWarningColorHex = if (rawPowerWarning != null && isValidHexColor(rawPowerWarning)) {
+            normalizeHexColor(rawPowerWarning)
+        } else {
+            DEFAULT_POWER_WARNING_HEX
+        }
+        val rawPowerOff = prefs[KEY_POWER_OFF_COLOR_HEX]
+        val powerOffColorHex = if (rawPowerOff != null && isValidHexColor(rawPowerOff)) {
+            normalizeHexColor(rawPowerOff)
+        } else {
+            DEFAULT_POWER_OFF_HEX
+        }
+
         return UiCustomizationState(
             preset = preset,
             heroStyle = heroStyle,
@@ -440,7 +606,10 @@ class CustomizationManager(private val context: Context) {
             customHexColor = customHexColor,
             bgMode = bgMode,
             bgPrimaryHex = bgPrimaryHex,
-            bgSecondaryHex = bgSecondaryHex
+            bgSecondaryHex = bgSecondaryHex,
+            powerOnColorHex = powerOnColorHex,
+            powerWarningColorHex = powerWarningColorHex,
+            powerOffColorHex = powerOffColorHex
         )
     }
 
@@ -458,6 +627,9 @@ class CustomizationManager(private val context: Context) {
         prefs[KEY_BG_MODE] = state.bgMode.name
         prefs[KEY_BG_PRIMARY_HEX] = state.bgPrimaryHex
         prefs[KEY_BG_SECONDARY_HEX] = state.bgSecondaryHex
+        prefs[KEY_POWER_ON_COLOR_HEX] = state.powerOnColorHex
+        prefs[KEY_POWER_WARNING_COLOR_HEX] = state.powerWarningColorHex
+        prefs[KEY_POWER_OFF_COLOR_HEX] = state.powerOffColorHex
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String?, default: T): T {

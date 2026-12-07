@@ -379,9 +379,9 @@ fun OblastScreen(
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
                                             .clip(RoundedCornerShape(20.dp))
                                             .expressiveClick { openExternalQueueLookup(context) }
-                                            .minimumInteractiveComponentSize()
                                             .testTag("find_queue_address_button")
                                     ) {
                                         Row(
@@ -572,10 +572,11 @@ private fun QueueGridCard(
     Surface(
         shape = cardShape,
         color = containerColor,
+        border = BorderStroke(if (isPinned) 1.5.dp else 1.dp, borderColor),
         modifier = modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .clip(cardShape)
-            .border(if (isPinned) 1.5.dp else 1.dp, borderColor, cardShape)
             .expressiveClick(onClick = onClick)
             .animateContentSize(
                 animationSpec = spring(
@@ -583,7 +584,6 @@ private fun QueueGridCard(
                     stiffness = Spring.StiffnessMediumLow
                 )
             )
-            .minimumInteractiveComponentSize()
             .testTag("oblast_queue_card_$queue")
     ) {
         Column(

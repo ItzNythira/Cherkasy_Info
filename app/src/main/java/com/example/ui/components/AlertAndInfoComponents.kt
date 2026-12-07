@@ -214,6 +214,7 @@ fun AirAlertStatusPill(
         border = borderStroke,
         modifier = modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .clip(pillShape)
             .expressiveClick(onClick = onClick)
             .animateContentSize(
@@ -222,7 +223,6 @@ fun AirAlertStatusPill(
                     stiffness = Spring.StiffnessMediumLow
                 )
             )
-            .minimumInteractiveComponentSize()
             .testTag("air_alert_status_pill")
     ) {
         Row(
@@ -428,9 +428,9 @@ fun AboutAppDialog(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
                         .clip(coffeeButtonShape)
                         .expressiveClick { openExternalUrl(context, MONOBANK_JAR_URL) }
-                        .minimumInteractiveComponentSize()
                         .testTag("about_buy_coffee_button")
                 ) {
                     Row(
@@ -597,9 +597,9 @@ fun SupportDeveloperBottomSheet(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
                     .clip(supportDonateShape)
                     .expressiveClick { openExternalUrl(context, MONOBANK_JAR_URL) }
-                    .minimumInteractiveComponentSize()
                     .testTag("support_donate_button")
             ) {
                 Row(

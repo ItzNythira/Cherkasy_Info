@@ -457,6 +457,24 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updatePowerOnColorHex(hex: String) {
+        viewModelScope.launch {
+            customizationManager.updatePowerOnColorHex(hex)
+        }
+    }
+
+    fun updatePowerWarningColorHex(hex: String) {
+        viewModelScope.launch {
+            customizationManager.updatePowerWarningColorHex(hex)
+        }
+    }
+
+    fun updatePowerOffColorHex(hex: String) {
+        viewModelScope.launch {
+            customizationManager.updatePowerOffColorHex(hex)
+        }
+    }
+
     fun updateCustomization(transform: (UiCustomizationState) -> UiCustomizationState) {
         viewModelScope.launch {
             customizationManager.updateCustomization(transform)
