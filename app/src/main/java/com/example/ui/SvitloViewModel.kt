@@ -228,6 +228,19 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
                     triggerImmediateCheck = false
                 )
             }
+            if (currentSettings.autoSyncEnabled) {
+                PowerNotificationScheduler.scheduleAutoSync(
+                    context = getApplication(),
+                    intervalMinutes = currentSettings.autoSyncIntervalMinutes
+                )
+            }
+        }
+    }
+
+    fun refreshAll(isUserTriggered: Boolean = false) {
+        refresh(isUserTriggered = isUserTriggered)
+        if (!isUserTriggered) {
+            refreshWarnings(isUserTriggered = false)
         }
     }
 
@@ -337,6 +350,34 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setAutoSyncEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoSyncEnabled(enabled)
+            val appContext = getApplication<Application>()
+            if (enabled) {
+                PowerNotificationScheduler.scheduleAutoSync(
+                    context = appContext,
+                    intervalMinutes = settingsState.value.autoSyncIntervalMinutes
+                )
+            } else {
+                PowerNotificationScheduler.cancelAutoSync(appContext)
+            }
+        }
+    }
+
+    fun setAutoSyncIntervalMinutes(minutes: Int) {
+        viewModelScope.launch {
+            settingsRepository.setAutoSyncIntervalMinutes(minutes)
+            val appContext = getApplication<Application>()
+            if (settingsState.value.autoSyncEnabled) {
+                PowerNotificationScheduler.scheduleAutoSync(
+                    context = appContext,
+                    intervalMinutes = minutes
+                )
+            }
+        }
+    }
+
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             val appContext = getApplication<Application>()
@@ -408,6 +449,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
             repository.saveSelectedQueues(setOf("1.1"))
             settingsRepository.resetUserPreferences()
             PowerNotificationScheduler.cancelChecks(getApplication())
+            PowerNotificationScheduler.cancelAutoSync(getApplication())
             customizationManager.resetToDefaults()
             SvitloAppWidgetProvider.updateAllWidgets(getApplication())
         }

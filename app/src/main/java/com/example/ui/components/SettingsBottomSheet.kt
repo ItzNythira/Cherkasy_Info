@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -93,6 +95,8 @@ fun SettingsBottomSheet(
     settings: AppSettings,
     uiCustomization: UiCustomizationState,
     onSelectTheme: (AppThemeMode) -> Unit,
+    onSetAutoSyncEnabled: (Boolean) -> Unit = {},
+    onSetAutoSyncIntervalMinutes: (Int) -> Unit = {},
     onSetNotificationsEnabled: (Boolean) -> Unit,
     onSetLeadMinutes: (Int) -> Unit,
     onUpdatePreset: (StylePreset) -> Unit,
@@ -195,7 +199,7 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // 1. Theme Section
+            // 1. Top Block: Background Auto-Sync ("Фонове оновлення даних")
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -207,6 +211,7 @@ fun SettingsBottomSheet(
                             stiffness = Spring.StiffnessMediumLow
                         )
                     )
+                    .testTag("settings_auto_sync_section")
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -217,34 +222,230 @@ fun SettingsBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Palette,
+                            imageVector = Icons.Rounded.Sync,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = stringResource(R.string.settings_theme_title),
+                            text = stringResource(R.string.settings_auto_sync_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
-                    val themeOptions = listOf(
-                        AppThemeMode.SYSTEM to stringResource(R.string.theme_system),
-                        AppThemeMode.LIGHT to stringResource(R.string.theme_light),
-                        AppThemeMode.DARK to stringResource(R.string.theme_dark)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_auto_sync_toggle),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = settings.autoSyncEnabled,
+                            onCheckedChange = onSetAutoSyncEnabled,
+                            modifier = Modifier.testTag("settings_auto_sync_switch")
+                        )
+                    }
+
+                    AnimatedVisibility(visible = settings.autoSyncEnabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Schedule,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_auto_sync_interval_label),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ) {
+                                    Text(
+                                        text = "${settings.autoSyncIntervalMinutes} хв",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                                            .testTag("settings_auto_sync_interval_badge")
+                                    )
+                                }
+                            }
+
+                            Slider(
+                                value = settings.autoSyncIntervalMinutes.coerceIn(5, 60).toFloat(),
+                                onValueChange = { raw ->
+                                    val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(5, 60)
+                                    if (snapped != settings.autoSyncIntervalMinutes) {
+                                        onSetAutoSyncIntervalMinutes(snapped)
+                                    }
+                                },
+                                valueRange = 5f..60f,
+                                steps = 10,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_auto_sync_slider")
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.settings_auto_sync_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // 2. Customization & Styles Section (with Theme at the top)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
+                    .testTag("settings_customization_section")
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Build,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_customization_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    // Theme selector moved to the top of Customization & Styles
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_theme_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        val themeOptions = listOf(
+                            AppThemeMode.SYSTEM to stringResource(R.string.theme_system),
+                            AppThemeMode.LIGHT to stringResource(R.string.theme_light),
+                            AppThemeMode.DARK to stringResource(R.string.theme_dark)
+                        )
+
+                        SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("theme_segmented_row")
+                        ) {
+                            themeOptions.forEachIndexed { index, (mode, label) ->
+                                val isSelected = settings.themeMode == mode
+                                val activeBg by animateColorAsState(
+                                    targetValue = if (isSelected) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    ),
+                                    label = "theme_btn_bg_$index"
+                                )
+                                SegmentedButton(
+                                    selected = isSelected,
+                                    onClick = { onSelectTheme(mode) },
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = activeBg
+                                    ),
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = themeOptions.size
+                                    ),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("theme_option_${mode.name.lowercase()}")
+                                ) {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
 
+                    val presetOptions = listOf(
+                        StylePreset.EXPRESSIVE to stringResource(R.string.preset_expressive),
+                        StylePreset.MONOCHROME to stringResource(R.string.preset_monochrome),
+                        StylePreset.GRADIENT to stringResource(R.string.preset_gradient)
+                    )
                     SingleChoiceSegmentedButtonRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("theme_segmented_row")
+                            .testTag("customization_preset_row")
                     ) {
-                        themeOptions.forEachIndexed { index, (mode, label) ->
-                            val isSelected = settings.themeMode == mode
+                        presetOptions.forEachIndexed { index, (preset, label) ->
+                            val isSelected = uiCustomization.preset == preset
                             val activeBg by animateColorAsState(
                                 targetValue = if (isSelected) {
-                                    MaterialTheme.colorScheme.secondaryContainer
+                                    MaterialTheme.colorScheme.primaryContainer
                                 } else {
                                     Color.Transparent
                                 },
@@ -252,34 +453,151 @@ fun SettingsBottomSheet(
                                     dampingRatio = Spring.DampingRatioLowBouncy,
                                     stiffness = Spring.StiffnessMediumLow
                                 ),
-                                label = "theme_btn_bg_$index"
+                                label = "preset_bg_$index"
+                            )
+                            val activeContent by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                label = "preset_content_$index"
                             )
                             SegmentedButton(
                                 selected = isSelected,
-                                onClick = { onSelectTheme(mode) },
+                                onClick = { onUpdatePreset(preset) },
                                 colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = activeBg
+                                    activeContainerColor = activeBg,
+                                    activeContentColor = activeContent
                                 ),
                                 shape = SegmentedButtonDefaults.itemShape(
                                     index = index,
-                                    count = themeOptions.size
+                                    count = presetOptions.size
                                 ),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .testTag("theme_option_${mode.name.lowercase()}")
+                                    .testTag("preset_option_${preset.name.lowercase()}")
                             ) {
                                 Text(
                                     text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
+                    // Granular: Головна картка
+                    CustomizationOptionRow(
+                        label = stringResource(R.string.customization_hero_label),
+                        options = listOf(
+                            CardStyle.SOLID_TONAL to stringResource(R.string.style_solid),
+                            CardStyle.OUTLINE to stringResource(R.string.style_outline),
+                            CardStyle.GRADIENT to stringResource(R.string.style_gradient)
+                        ),
+                        selected = uiCustomization.heroStyle,
+                        tagPrefix = "hero_style",
+                        onSelect = { style ->
+                            onUpdateCustomization { it.copy(heroStyle = style) }
+                        }
+                    )
+
+                    // Granular: Шкала 24 год
+                    CustomizationOptionRow(
+                        label = stringResource(R.string.customization_timeline_label),
+                        options = listOf(
+                            CardStyle.SOLID_TONAL to stringResource(R.string.style_colorful),
+                            CardStyle.OUTLINE to stringResource(R.string.style_monochrome)
+                        ),
+                        selected = uiCustomization.timelineStyle,
+                        tagPrefix = "timeline_style",
+                        onSelect = { style ->
+                            onUpdateCustomization { it.copy(timelineStyle = style) }
+                        }
+                    )
+
+                    // Granular: Плашка тривоги
+                    CustomizationOptionRow(
+                        label = stringResource(R.string.customization_alert_label),
+                        options = listOf(
+                            CardStyle.SOLID_TONAL to stringResource(R.string.style_solid),
+                            CardStyle.OUTLINE to stringResource(R.string.style_outline)
+                        ),
+                        selected = uiCustomization.alertStyle,
+                        tagPrefix = "alert_style",
+                        onSelect = { style ->
+                            onUpdateCustomization { it.copy(alertStyle = style) }
+                        }
+                    )
+
+                    // Granular: Форма кутів
+                    CustomizationOptionRow(
+                        label = stringResource(R.string.customization_corner_label),
+                        options = listOf(
+                            CornerRadiusOption.ULTRA_ROUNDED to stringResource(R.string.corner_32dp),
+                            CornerRadiusOption.ROUNDED to stringResource(R.string.corner_20dp),
+                            CornerRadiusOption.COMPACT to stringResource(R.string.corner_12dp)
+                        ),
+                        selected = uiCustomization.cornerRadius,
+                        tagPrefix = "corner_radius",
+                        onSelect = { corner ->
+                            onUpdateCustomization { it.copy(cornerRadius = corner) }
+                        }
+                    )
+
+                    AccentColorPickerRow(
+                        selectedAccent = uiCustomization.accentColor,
+                        customHexColor = uiCustomization.customHexColor,
+                        onSelectAccent = onUpdateAccentColor,
+                        onUpdateCustomHex = onUpdateCustomHexColor
+                    )
+
+                    val resetCustomizationShape = RoundedCornerShape(16.dp)
+                    Surface(
+                        shape = resetCustomizationShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(resetCustomizationShape)
+                            .expressiveClick(onClick = onResetCustomization)
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_reset_customization_button")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.action_reset_customization),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
 
-            // 2. Local Push Notifications Section
+            // 3. Local Push Notifications Section ("Сповіщення про світло")
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -469,207 +787,6 @@ fun SettingsBottomSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-
-            // 3. Customization & Styles Section
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    )
-                    .testTag("settings_customization_section")
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Build,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_customization_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    val presetOptions = listOf(
-                        StylePreset.EXPRESSIVE to stringResource(R.string.preset_expressive),
-                        StylePreset.MONOCHROME to stringResource(R.string.preset_monochrome),
-                        StylePreset.GRADIENT to stringResource(R.string.preset_gradient)
-                    )
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("customization_preset_row")
-                    ) {
-                        presetOptions.forEachIndexed { index, (preset, label) ->
-                            val isSelected = uiCustomization.preset == preset
-                            val activeBg by animateColorAsState(
-                                targetValue = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    Color.Transparent
-                                },
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ),
-                                label = "preset_bg_$index"
-                            )
-                            val activeContent by animateColorAsState(
-                                targetValue = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ),
-                                label = "preset_content_$index"
-                            )
-                            SegmentedButton(
-                                selected = isSelected,
-                                onClick = { onUpdatePreset(preset) },
-                                colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = activeBg,
-                                    activeContentColor = activeContent
-                                ),
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = presetOptions.size
-                                ),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("preset_option_${preset.name.lowercase()}")
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    // Granular: Головна картка
-                    CustomizationOptionRow(
-                        label = stringResource(R.string.customization_hero_label),
-                        options = listOf(
-                            CardStyle.SOLID_TONAL to stringResource(R.string.style_solid),
-                            CardStyle.OUTLINE to stringResource(R.string.style_outline),
-                            CardStyle.GRADIENT to stringResource(R.string.style_gradient)
-                        ),
-                        selected = uiCustomization.heroStyle,
-                        tagPrefix = "hero_style",
-                        onSelect = { style ->
-                            onUpdateCustomization { it.copy(heroStyle = style) }
-                        }
-                    )
-
-                    // Granular: Шкала 24 год
-                    CustomizationOptionRow(
-                        label = stringResource(R.string.customization_timeline_label),
-                        options = listOf(
-                            CardStyle.SOLID_TONAL to stringResource(R.string.style_colorful),
-                            CardStyle.OUTLINE to stringResource(R.string.style_monochrome)
-                        ),
-                        selected = uiCustomization.timelineStyle,
-                        tagPrefix = "timeline_style",
-                        onSelect = { style ->
-                            onUpdateCustomization { it.copy(timelineStyle = style) }
-                        }
-                    )
-
-                    // Granular: Плашка тривоги
-                    CustomizationOptionRow(
-                        label = stringResource(R.string.customization_alert_label),
-                        options = listOf(
-                            CardStyle.SOLID_TONAL to stringResource(R.string.style_solid),
-                            CardStyle.OUTLINE to stringResource(R.string.style_outline)
-                        ),
-                        selected = uiCustomization.alertStyle,
-                        tagPrefix = "alert_style",
-                        onSelect = { style ->
-                            onUpdateCustomization { it.copy(alertStyle = style) }
-                        }
-                    )
-
-                    // Granular: Форма кутів
-                    CustomizationOptionRow(
-                        label = stringResource(R.string.customization_corner_label),
-                        options = listOf(
-                            CornerRadiusOption.ULTRA_ROUNDED to stringResource(R.string.corner_32dp),
-                            CornerRadiusOption.ROUNDED to stringResource(R.string.corner_20dp),
-                            CornerRadiusOption.COMPACT to stringResource(R.string.corner_12dp)
-                        ),
-                        selected = uiCustomization.cornerRadius,
-                        tagPrefix = "corner_radius",
-                        onSelect = { corner ->
-                            onUpdateCustomization { it.copy(cornerRadius = corner) }
-                        }
-                    )
-
-                    AccentColorPickerRow(
-                        selectedAccent = uiCustomization.accentColor,
-                        customHexColor = uiCustomization.customHexColor,
-                        onSelectAccent = onUpdateAccentColor,
-                        onUpdateCustomHex = onUpdateCustomHexColor
-                    )
-
-                    val resetCustomizationShape = RoundedCornerShape(16.dp)
-                    Surface(
-                        shape = resetCustomizationShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f),
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(resetCustomizationShape)
-                            .expressiveClick(onClick = onResetCustomization)
-                            .minimumInteractiveComponentSize()
-                            .testTag("settings_reset_customization_button")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.action_reset_customization),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
                 }
             }
 

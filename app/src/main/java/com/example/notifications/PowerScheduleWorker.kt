@@ -11,9 +11,11 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -22,6 +24,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.PowerRepository
 import com.example.data.SettingsRepository
+import com.example.data.WarningRepository
 import com.example.model.KYIV_ZONE
 import com.example.widget.SvitloAppWidgetProvider
 import kotlinx.coroutines.flow.first
@@ -33,6 +36,7 @@ object PowerNotificationScheduler {
     const val CHANNEL_ID = "svitlo_schedule_reminders"
     private const val PERIODIC_WORK_NAME = "svitlo_power_schedule_periodic_check"
     private const val IMMEDIATE_WORK_NAME = "svitlo_power_schedule_immediate_check"
+    private const val AUTO_SYNC_WORK_NAME = "svitlo_auto_sync_periodic_work"
 
     fun ensureNotificationChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -82,6 +86,30 @@ object PowerNotificationScheduler {
         workManager.cancelUniqueWork(IMMEDIATE_WORK_NAME)
     }
 
+    fun scheduleAutoSync(context: Context, intervalMinutes: Int) {
+        val effectiveIntervalMinutes = maxOf(15L, intervalMinutes.toLong())
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val request = PeriodicWorkRequestBuilder<PowerScheduleWorker>(
+            effectiveIntervalMinutes,
+            TimeUnit.MINUTES
+        )
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            AUTO_SYNC_WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request
+        )
+    }
+
+    fun cancelAutoSync(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(AUTO_SYNC_WORK_NAME)
+    }
+
     fun hasNotificationPermission(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
@@ -102,17 +130,25 @@ class PowerScheduleWorker(
     override suspend fun doWork(): Result {
         val settingsRepository = SettingsRepository(applicationContext)
         val settings = settingsRepository.settingsFlow.first()
+        val powerRepository = PowerRepository(applicationContext)
+        val warningRepository = WarningRepository(applicationContext)
 
-        if (!settings.notificationsEnabled) {
-            return Result.success()
+        if (settings.autoSyncEnabled) {
+            runCatching { powerRepository.fetchAndCacheLatest() }
+            runCatching { warningRepository.refreshSitrepOnly() }
         }
-        if (!PowerNotificationScheduler.hasNotificationPermission(applicationContext)) {
+
+        if (!settings.notificationsEnabled ||
+            !PowerNotificationScheduler.hasNotificationPermission(applicationContext)
+        ) {
+            if (settings.autoSyncEnabled) {
+                SvitloAppWidgetProvider.updateAllWidgets(applicationContext)
+            }
             return Result.success()
         }
 
         PowerNotificationScheduler.ensureNotificationChannel(applicationContext)
 
-        val powerRepository = PowerRepository(applicationContext)
         val cachedData = powerRepository.cachedChannelDataFlow.first()
         val gopAlert = powerRepository.gopAlertFlow.first() ?: cachedData?.gopAlert
         val selectedQueues = powerRepository.selectedQueuesFlow.first()

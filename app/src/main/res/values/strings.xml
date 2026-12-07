@@ -43,7 +43,7 @@
     <string name="action_collapse">Згорнути</string>
     <string name="action_close">Закрити</string>
     <string name="about_title">Про додаток</string>
-    <string name="about_version_badge">v2.1.1 Beta</string>
+    <string name="about_version_badge">v2.2.0 Nightly: Amber</string>
     <string name="about_credits">Створено за допомогою Google AI Studio with Gemini</string>
     <string name="about_author">Автор: ItzNythira</string>
     <string name="about_license">Ліцензія: GNU Affero General Public License v3.0 (GNU AGPLv3)</string>
@@ -119,7 +119,11 @@
     <string name="action_reset_customization">Відновити вигляд за замовчуванням</string>
     <string name="action_reset_all_settings">Скинути всі налаштування</string>
     <string name="reset_all_dialog_title">Скинути всі налаштування?</string>
-    <string name="reset_all_dialog_body">Це скине обрані черги до 1.1, вимкне сповіщення, поверне системну тему та стандартний вигляд застосунку.</string>
+    <string name="reset_all_dialog_body">Це скине обрані черги до 1.1, вимкне автооновлення та сповіщення, поверне системну тему та стандартний вигляд застосунку.</string>
     <string name="action_confirm_reset">Скинути</string>
     <string name="action_cancel">Скасувати</string>
+    <string name="settings_auto_sync_title">Фонове оновлення даних</string>
+    <string name="settings_auto_sync_toggle">Автоматичне оновлення</string>
+    <string name="settings_auto_sync_interval_label">Інтервал оновлення</string>
+    <string name="settings_auto_sync_subtitle">Періодично перевіряє графіки відключень та статус тривоги, автоматично оновлюючи віджет на робочому столі (у фоні мінімум 15 хв через обмеження Android).</string>
 </resources>

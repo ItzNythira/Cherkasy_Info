@@ -345,7 +345,7 @@ fun AboutAppDialog(
                                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                             ) {
                                 Text(
-                                    text = "v${BuildConfig.VERSION_NAME} Beta",
+                                    text = stringResource(R.string.about_version_badge),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier

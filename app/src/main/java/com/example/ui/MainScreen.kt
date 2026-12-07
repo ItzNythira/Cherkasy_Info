@@ -248,6 +248,8 @@ fun MainScreen(
             settings = settingsState,
             uiCustomization = uiCustomization,
             onSelectTheme = viewModel::setThemeMode,
+            onSetAutoSyncEnabled = viewModel::setAutoSyncEnabled,
+            onSetAutoSyncIntervalMinutes = viewModel::setAutoSyncIntervalMinutes,
             onSetNotificationsEnabled = viewModel::setNotificationsEnabled,
             onSetLeadMinutes = viewModel::setNotifyLeadMinutes,
             onUpdatePreset = viewModel::updatePreset,
