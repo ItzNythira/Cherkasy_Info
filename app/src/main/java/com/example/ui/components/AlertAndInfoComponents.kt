@@ -70,9 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -464,10 +462,15 @@ fun AboutAppDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val githubPressController = rememberExpressivePressController {
+                        openExternalUrl(context, GITHUB_PROJECT_URL)
+                    }
                     OutlinedButton(
-                        onClick = { openExternalUrl(context, GITHUB_PROJECT_URL) },
+                        onClick = githubPressController::onPrimaryClick,
+                        interactionSource = githubPressController.interactionSource,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
+                            .expressivePressFeedback(githubPressController)
                             .minimumInteractiveComponentSize()
                             .testTag("about_github_button")
                     ) {
@@ -644,7 +647,6 @@ fun AccentColorPickerRow(
     onUpdateCustomHex: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     var showCustomDialog by remember { mutableStateOf(false) }
 
@@ -725,7 +727,6 @@ fun AccentColorPickerRow(
                             this.contentDescription = option.labelUk
                         }
                         .expressiveClick {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelectAccent(option)
                         }
                         .testTag("accent_chip_${option.name.lowercase()}")
@@ -800,7 +801,6 @@ fun AccentColorPickerRow(
                         this.contentDescription = AccentColorOption.CUSTOM.labelUk
                     }
                     .expressiveClick {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showCustomDialog = true
                     }
                     .testTag("accent_chip_custom")
@@ -856,7 +856,6 @@ fun CustomAccentColorDialog(
     onDismiss: () -> Unit,
     onApply: (String) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
     var hexInput by remember(initialHex) {
         mutableStateOf(normalizeHexColor(initialHex))
     }
@@ -946,7 +945,6 @@ fun CustomAccentColorDialog(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .expressiveClick {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     hexInput = swatch.hex
                                 }
                                 .testTag("quick_swatch_${swatch.hex.removePrefix("#").lowercase()}")
@@ -1011,14 +1009,18 @@ fun CustomAccentColorDialog(
             }
         },
         confirmButton = {
+            val applyController = rememberExpressivePressController(enabled = isValid) {
+                if (isValid) {
+                    onApply(normalizeHexColor(hexInput))
+                }
+            }
             Button(
-                onClick = {
-                    if (isValid) {
-                        onApply(normalizeHexColor(hexInput))
-                    }
-                },
+                onClick = applyController::onPrimaryClick,
+                interactionSource = applyController.interactionSource,
                 enabled = isValid,
-                modifier = Modifier.testTag("custom_color_apply_button")
+                modifier = Modifier
+                    .expressivePressFeedback(applyController)
+                    .testTag("custom_color_apply_button")
             ) {
                 Text(stringResource(R.string.action_apply))
             }

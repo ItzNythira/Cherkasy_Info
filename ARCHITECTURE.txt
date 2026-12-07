@@ -1,5 +1,5 @@
 ================================================================================
-АРХІТЕКТУРА ЗАСТОСУНКУ «ЧЕРКАСИ INFO+» (v2.2.0 Nightly: Bismuth)
+АРХІТЕКТУРА ЗАСТОСУНКУ «ЧЕРКАСИ INFO+» (v2.2.0 Beta: Cobalt)
 ================================================================================
 Документація для користувачів та розробників.
 Примітка для підтримки: цей файл має оновлюватися щоразу при зміні логіки коду.
@@ -298,7 +298,36 @@ TopAppBar та має чітку ієрархію секцій:
 7. ПРАВИЛА СЕМАНТИЧНОГО ВЕРСІОНУВНЯ (SEMANTIC VERSIONING)
 --------------------------------------------------------------------------------
 Формат версії у `app/build.gradle.kts`: MAJOR.MINOR.PATCH (у UI — `vX.Y.Z Beta`):
-- Поточний реліз: **v2.2.0 Nightly: Bismuth** (`versionCode = 12`, `2.2.0-nightly-bismuth`):
+- Поточний реліз: **v2.2.0 Beta: Cobalt** (`versionCode = 13`, `2.2.0-beta-cobalt`):
+  • Плавна навігація між 4 вкладками (`MainScreen.kt` + `AnimatedContent`):
+    - Переходи між `SVITLO`, `OBLAST` і `WARNINGS` використовують спрямований
+      просторовий рух (`fadeIn` із `Spring.DampingRatioNoBouncy` +
+      `slideInHorizontally` на `width / 6` із `Spring.DampingRatioLowBouncy` та
+      `StiffnessMediumLow`; вихід — `fadeOut(tween(150)) + slideOutHorizontally(tween(150))`).
+    - Будь-який перехід за участі `AppTab.MAP` (вхід або вихід) виконує чистий
+      м'який кросфейд (`fadeIn(tween(200)) togetherWith fadeOut(tween(150))`),
+      захищаючи життєвий цикл `WebView` (`dimap.live`) від скидання рендерера.
+  • Миттєва реакція натискань і фізика інерційної прокрутки (`PowerComponents.kt`,
+    `QueueSelectorComponents.kt`, `SettingsBottomSheet.kt`,
+    `BackgroundCustomizationComponents.kt`, `AlertAndInfoComponents.kt`,
+    екрани вкладок):
+    - `Modifier.expressiveClick(...)` і `ExpressivePressController` +
+      `Modifier.expressivePressFeedback(...)` відстежують торкання на
+      `PointerEventPass.Initial` (`requireUnconsumed = false`) із fallback-фіксацією
+      на `PointerEventPass.Final` у межах `touchSlop` (запобігаючи поглинанню
+      першого натискання під час інерційного флінгу списків і без подвійних
+      спрацьовувань), миттєво стискаючи елемент до `0.97f` із легким тактильним
+      відгуком `HapticFeedbackType.TextHandleMove`.
+    - Інтеграція поширена на всі кнопки, вибір черги, сегментовані перемикачі
+      днів/підвкладок/налаштувань, фільтр-чіпи та палітри кольорів.
+  • Мікроанімації навігації та скролінгу (`MainScreen.kt`):
+    - `FloatingPillNavItem` застосовує пружинне збільшення активної пігулки
+      (`1.02f`) й іконки (`1.12f`) із `Spring.DampingRatioLowBouncy` та легкий
+      тактильний відгук при перемиканні вкладок (також для `NavigationRailItem`).
+    - Кореневий інтерфейс явно задає `LocalOverscrollConfiguration provides
+      OverscrollConfiguration()` для плавного системного stretch-overscroll без
+      різких залипань.
+- Попередній реліз: **v2.2.0 Nightly: Bismuth** (`versionCode = 12`, `2.2.0-nightly-bismuth`):
   • Двигун кастомного фону інтерфейсу (`CustomizationManager.BackgroundMode`:
     `SYSTEM`, `SOLID`, `GRADIENT` із полями `bgPrimaryHex = "#121216"` та
     `bgSecondaryHex = "#1E1F28"`, збереженням у `svitlo_customization_prefs` і

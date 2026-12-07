@@ -22,6 +22,8 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +82,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -124,29 +132,209 @@ import kotlin.math.sin
 
 fun Modifier.expressiveClick(
     enabled: Boolean = true,
+    enableHaptics: Boolean = true,
     onClick: () -> Unit
 ): Modifier = composed {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val isInteractionPressed by interactionSource.collectIsPressedAsState()
+    var isTouchPressed by remember { mutableStateOf(false) }
+    var handledInCurrentGesture by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentEnableHaptics by rememberUpdatedState(enableHaptics)
+
+    val fireClick: () -> Unit = {
+        if (currentEnableHaptics) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        currentOnClick()
+    }
+
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.97f else 1f,
+        targetValue = if ((isTouchPressed || isInteractionPressed) && enabled) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "expressive_press_scale"
     )
+
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
+        .pointerInput(enabled) {
+            if (!enabled) {
+                isTouchPressed = false
+                return@pointerInput
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown(
+                    requireUnconsumed = false,
+                    pass = PointerEventPass.Initial
+                )
+                handledInCurrentGesture = false
+                isTouchPressed = true
+                val downPosition = down.position
+                val pointerId = down.id
+                val touchSlop = viewConfiguration.touchSlop
+                var dragged = false
+
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if ((change.position - downPosition).getDistance() > touchSlop) {
+                            dragged = true
+                            isTouchPressed = false
+                        }
+                        if (!change.pressed) {
+                            isTouchPressed = false
+                            if (!dragged &&
+                                !handledInCurrentGesture &&
+                                (change.position - downPosition).getDistance() <= touchSlop
+                            ) {
+                                handledInCurrentGesture = true
+                                fireClick()
+                            }
+                            break
+                        }
+                    }
+                } finally {
+                    isTouchPressed = false
+                }
+            }
+        }
         .clickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
             enabled = enabled,
+            onClick = {
+                if (!handledInCurrentGesture) {
+                    handledInCurrentGesture = true
+                    fireClick()
+                }
+            }
+        )
+}
+
+class ExpressivePressController internal constructor(
+    val interactionSource: MutableInteractionSource,
+    private val haptic: HapticFeedback,
+    enabled: Boolean,
+    enableHaptics: Boolean,
+    onClick: () -> Unit
+) {
+    internal var enabledState by mutableStateOf(enabled)
+    internal var enableHapticsState by mutableStateOf(enableHaptics)
+    internal var onClickState: () -> Unit = onClick
+    internal var isTouchPressed by mutableStateOf(false)
+    internal var handledInCurrentGesture by mutableStateOf(false)
+
+    fun onPrimaryClick() {
+        if (!enabledState || handledInCurrentGesture) return
+        handledInCurrentGesture = true
+        if (enableHapticsState) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        onClickState()
+    }
+
+    internal fun onInertiaFallbackUp() {
+        if (!enabledState || handledInCurrentGesture) return
+        handledInCurrentGesture = true
+        if (enableHapticsState) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        onClickState()
+    }
+}
+
+@Composable
+fun rememberExpressivePressController(
+    enabled: Boolean = true,
+    enableHaptics: Boolean = true,
+    onClick: () -> Unit
+): ExpressivePressController {
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val controller = remember(interactionSource, haptic) {
+        ExpressivePressController(
+            interactionSource = interactionSource,
+            haptic = haptic,
+            enabled = enabled,
+            enableHaptics = enableHaptics,
             onClick = onClick
         )
+    }
+    controller.enabledState = enabled
+    controller.enableHapticsState = enableHaptics
+    controller.onClickState = onClick
+    return controller
+}
+
+fun Modifier.expressivePressFeedback(
+    controller: ExpressivePressController
+): Modifier = composed {
+    val isInteractionPressed by controller.interactionSource.collectIsPressedAsState()
+    val enabled = controller.enabledState
+
+    val scale by animateFloatAsState(
+        targetValue = if ((controller.isTouchPressed || isInteractionPressed) && enabled) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "expressive_component_press_scale"
+    )
+
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(controller, enabled) {
+            if (!enabled) {
+                controller.isTouchPressed = false
+                return@pointerInput
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown(
+                    requireUnconsumed = false,
+                    pass = PointerEventPass.Initial
+                )
+                controller.handledInCurrentGesture = false
+                controller.isTouchPressed = true
+                val downPosition = down.position
+                val pointerId = down.id
+                val touchSlop = viewConfiguration.touchSlop
+                var dragged = false
+
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if ((change.position - downPosition).getDistance() > touchSlop) {
+                            dragged = true
+                            controller.isTouchPressed = false
+                        }
+                        if (!change.pressed) {
+                            controller.isTouchPressed = false
+                            if (!dragged &&
+                                !controller.handledInCurrentGesture &&
+                                (change.position - downPosition).getDistance() <= touchSlop
+                            ) {
+                                controller.onInertiaFallbackUp()
+                            }
+                            break
+                        }
+                    }
+                } finally {
+                    controller.isTouchPressed = false
+                }
+            }
+        }
 }
 
 @Composable
@@ -454,13 +642,16 @@ fun NetworkErrorBanner(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f)
             )
+            val retryPressController = rememberExpressivePressController(onClick = onRetry)
             FilledTonalButton(
-                onClick = onRetry,
+                onClick = retryPressController::onPrimaryClick,
+                interactionSource = retryPressController.interactionSource,
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError
                 ),
                 modifier = Modifier
+                    .expressivePressFeedback(retryPressController)
                     .minimumInteractiveComponentSize()
                     .testTag("retry_network_button")
             ) {

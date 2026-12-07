@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -216,12 +215,15 @@ fun QueueSelectorBottomSheet(
                 }
             }
 
+            val donePressController = rememberExpressivePressController(onClick = dismissWithAnimation)
             Button(
-                onClick = dismissWithAnimation,
+                onClick = donePressController::onPrimaryClick,
+                interactionSource = donePressController.interactionSource,
                 shape = RoundedCornerShape(18.dp),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .expressivePressFeedback(donePressController)
                     .minimumInteractiveComponentSize()
                     .testTag("queue_selector_done_button")
             ) {
@@ -264,7 +266,7 @@ private fun QueueGridOptionCard(
         ),
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .expressiveClick(onClick = onClick)
             .minimumInteractiveComponentSize()
             .testTag("queue_grid_item_$queue")
     ) {

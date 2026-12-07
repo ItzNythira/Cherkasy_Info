@@ -90,6 +90,8 @@ import com.example.ui.components.NetworkErrorBanner
 import com.example.ui.components.OfflineCacheChip
 import com.example.ui.components.QueueScheduleDetailCard
 import com.example.ui.components.QueueSelectorBottomSheet
+import com.example.ui.components.expressivePressFeedback
+import com.example.ui.components.rememberExpressivePressController
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
 
@@ -366,9 +368,13 @@ fun SvitloHomeScreen(
                                         .fillMaxWidth()
                                         .testTag("day_segmented_row")
                                 ) {
+                                    val todayPressController = rememberExpressivePressController {
+                                        onSelectDay(ScheduleDay.TODAY)
+                                    }
                                     SegmentedButton(
                                         selected = uiState.selectedDay == ScheduleDay.TODAY,
-                                        onClick = { onSelectDay(ScheduleDay.TODAY) },
+                                        onClick = todayPressController::onPrimaryClick,
+                                        interactionSource = todayPressController.interactionSource,
                                         colors = daySegmentedColors,
                                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                         icon = {
@@ -383,6 +389,7 @@ fun SvitloHomeScreen(
                                             }
                                         },
                                         modifier = Modifier
+                                            .expressivePressFeedback(todayPressController)
                                             .minimumInteractiveComponentSize()
                                             .testTag("day_tab_today")
                                     ) {
@@ -392,9 +399,13 @@ fun SvitloHomeScreen(
                                         )
                                     }
 
+                                    val tomorrowPressController = rememberExpressivePressController {
+                                        onSelectDay(ScheduleDay.TOMORROW)
+                                    }
                                     SegmentedButton(
                                         selected = uiState.selectedDay == ScheduleDay.TOMORROW,
-                                        onClick = { onSelectDay(ScheduleDay.TOMORROW) },
+                                        onClick = tomorrowPressController::onPrimaryClick,
+                                        interactionSource = tomorrowPressController.interactionSource,
                                         colors = daySegmentedColors,
                                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                         icon = {
@@ -409,6 +420,7 @@ fun SvitloHomeScreen(
                                             }
                                         },
                                         modifier = Modifier
+                                            .expressivePressFeedback(tomorrowPressController)
                                             .minimumInteractiveComponentSize()
                                             .testTag("day_tab_tomorrow")
                                     ) {

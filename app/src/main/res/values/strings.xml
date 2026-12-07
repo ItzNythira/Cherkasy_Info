@@ -43,7 +43,7 @@
     <string name="action_collapse">Згорнути</string>
     <string name="action_close">Закрити</string>
     <string name="about_title">Про додаток</string>
-    <string name="about_version_badge">v2.2.0 Nightly: Bismuth</string>
+    <string name="about_version_badge">v2.2.0 Beta: Cobalt</string>
     <string name="about_credits">Створено за допомогою Google AI Studio with Gemini</string>
     <string name="about_author">Автор: ItzNythira</string>
     <string name="about_license">Ліцензія: GNU Affero General Public License v3.0 (GNU AGPLv3)</string>

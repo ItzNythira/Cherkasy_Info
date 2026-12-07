@@ -1,11 +1,21 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.OverscrollConfiguration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +64,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,6 +85,7 @@ import com.example.data.resolveBackgroundSecondaryColor
 import com.example.ui.components.AboutAppDialog
 import com.example.ui.components.SettingsBottomSheet
 import com.example.ui.components.SupportDeveloperBottomSheet
+import com.example.ui.components.expressiveClick
 import com.example.ui.screens.MapScreen
 import com.example.ui.screens.OblastScreen
 import com.example.ui.screens.SvitloHomeScreen
@@ -84,6 +99,7 @@ enum class AppTab {
     MAP
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MainScreen(
     viewModel: SvitloViewModel,
@@ -99,6 +115,7 @@ fun MainScreen(
     var showSupportSheet by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
 
     val onPinToggleFromOblast: (String) -> Unit = { queue ->
         val wasPinned = queue in uiState.selectedQueues
@@ -132,12 +149,13 @@ fun MainScreen(
         )
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .then(rootBackgroundModifier)
-            .testTag("app_root_container")
-    ) {
+    CompositionLocalProvider(LocalOverscrollConfiguration provides OverscrollConfiguration()) {
+        BoxWithConstraints(
+            modifier = modifier
+                .fillMaxSize()
+                .then(rootBackgroundModifier)
+                .testTag("app_root_container")
+        ) {
         val useNavigationRail = maxWidth >= 700.dp
 
         Scaffold(
@@ -182,7 +200,12 @@ fun MainScreen(
                     ) {
                         NavigationRailItem(
                             selected = currentTab == AppTab.SVITLO,
-                            onClick = { currentTab = AppTab.SVITLO },
+                            onClick = {
+                                if (currentTab != AppTab.SVITLO) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentTab = AppTab.SVITLO
+                                }
+                            },
                             icon = {
                                 Icon(
                                     imageVector = Icons.Rounded.Bolt,
@@ -194,7 +217,12 @@ fun MainScreen(
                         )
                         NavigationRailItem(
                             selected = currentTab == AppTab.OBLAST,
-                            onClick = { currentTab = AppTab.OBLAST },
+                            onClick = {
+                                if (currentTab != AppTab.OBLAST) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentTab = AppTab.OBLAST
+                                }
+                            },
                             icon = {
                                 Icon(
                                     imageVector = Icons.Rounded.GridView,
@@ -206,7 +234,12 @@ fun MainScreen(
                         )
                         NavigationRailItem(
                             selected = currentTab == AppTab.WARNINGS,
-                            onClick = { currentTab = AppTab.WARNINGS },
+                            onClick = {
+                                if (currentTab != AppTab.WARNINGS) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentTab = AppTab.WARNINGS
+                                }
+                            },
                             icon = {
                                 Icon(
                                     imageVector = Icons.Rounded.WarningAmber,
@@ -218,7 +251,12 @@ fun MainScreen(
                         )
                         NavigationRailItem(
                             selected = currentTab == AppTab.MAP,
-                            onClick = { currentTab = AppTab.MAP },
+                            onClick = {
+                                if (currentTab != AppTab.MAP) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentTab = AppTab.MAP
+                                }
+                            },
                             icon = {
                                 Icon(
                                     imageVector = Icons.Rounded.Map,
@@ -232,45 +270,75 @@ fun MainScreen(
                 }
 
                 Box(modifier = Modifier.weight(1f)) {
-                    when (currentTab) {
-                        AppTab.SVITLO -> SvitloHomeScreen(
-                            uiState = uiState,
-                            airAlertStatus = warningsUiState.airAlertStatus,
-                            uiCustomization = uiCustomization,
-                            onRefresh = { viewModel.refresh(isUserTriggered = true) },
-                            onOpenSettings = { showSettingsSheet = true },
-                            onOpenWarningsTab = { currentTab = AppTab.WARNINGS },
-                            onToggleQueue = viewModel::toggleQueue,
-                            onSelectDay = viewModel::selectDay,
-                            onDismissEmergency = viewModel::dismissEmergencyAlert,
-                            onDismissGop = viewModel::dismissGopAlert
-                        )
+                    AnimatedContent(
+                        targetState = currentTab,
+                        transitionSpec = {
+                            if (targetState == AppTab.MAP || initialState == AppTab.MAP) {
+                                fadeIn(animationSpec = tween(200)) togetherWith
+                                    fadeOut(animationSpec = tween(150))
+                            } else {
+                                val isForward = targetState.ordinal > initialState.ordinal
+                                val enter = fadeIn(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                ) + slideInHorizontally(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                ) { width -> if (isForward) width / 6 else -width / 6 }
+                                val exit = fadeOut(animationSpec = tween(150)) +
+                                    slideOutHorizontally(animationSpec = tween(150)) { width ->
+                                        if (isForward) -width / 6 else width / 6
+                                    }
+                                enter togetherWith exit
+                            }
+                        },
+                        label = "main_tab_transition"
+                    ) { tab ->
+                        when (tab) {
+                            AppTab.SVITLO -> SvitloHomeScreen(
+                                uiState = uiState,
+                                airAlertStatus = warningsUiState.airAlertStatus,
+                                uiCustomization = uiCustomization,
+                                onRefresh = { viewModel.refresh(isUserTriggered = true) },
+                                onOpenSettings = { showSettingsSheet = true },
+                                onOpenWarningsTab = { currentTab = AppTab.WARNINGS },
+                                onToggleQueue = viewModel::toggleQueue,
+                                onSelectDay = viewModel::selectDay,
+                                onDismissEmergency = viewModel::dismissEmergencyAlert,
+                                onDismissGop = viewModel::dismissGopAlert
+                            )
 
-                        AppTab.OBLAST -> OblastScreen(
-                            uiState = uiState,
-                            uiCustomization = uiCustomization,
-                            onRefresh = { viewModel.refresh(isUserTriggered = true) },
-                            onOpenSettings = { showSettingsSheet = true },
-                            onTogglePinQueue = onPinToggleFromOblast
-                        )
+                            AppTab.OBLAST -> OblastScreen(
+                                uiState = uiState,
+                                uiCustomization = uiCustomization,
+                                onRefresh = { viewModel.refresh(isUserTriggered = true) },
+                                onOpenSettings = { showSettingsSheet = true },
+                                onTogglePinQueue = onPinToggleFromOblast
+                            )
 
-                        AppTab.WARNINGS -> WarningsScreen(
-                            uiState = warningsUiState,
-                            uiCustomization = uiCustomization,
-                            onRefresh = { viewModel.refreshWarnings(isUserTriggered = true) },
-                            onOpenSettings = { showSettingsSheet = true },
-                            onToggleImportantOnly = viewModel::toggleImportantOnlyFilter,
-                            onToggleChannel = viewModel::toggleWarningChannel,
-                            onAddCustomChannel = viewModel::addCustomWarningChannel,
-                            onRemoveCustomChannel = viewModel::removeCustomWarningChannel
-                        )
+                            AppTab.WARNINGS -> WarningsScreen(
+                                uiState = warningsUiState,
+                                uiCustomization = uiCustomization,
+                                onRefresh = { viewModel.refreshWarnings(isUserTriggered = true) },
+                                onOpenSettings = { showSettingsSheet = true },
+                                onToggleImportantOnly = viewModel::toggleImportantOnlyFilter,
+                                onToggleChannel = viewModel::toggleWarningChannel,
+                                onAddCustomChannel = viewModel::addCustomWarningChannel,
+                                onRemoveCustomChannel = viewModel::removeCustomWarningChannel
+                            )
 
-                        AppTab.MAP -> MapScreen(
-                            onOpenSettings = { showSettingsSheet = true }
-                        )
+                            AppTab.MAP -> MapScreen(
+                                onOpenSettings = { showSettingsSheet = true }
+                            )
+                        }
                     }
                 }
             }
+        }
         }
     }
 
@@ -413,6 +481,23 @@ private fun RowScope.FloatingPillNavItem(
         label = "floating_nav_content_$testTag"
     )
 
+    val activePillScale by animateFloatAsState(
+        targetValue = if (selected) 1.02f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "floating_nav_pill_scale_$testTag"
+    )
+    val activeIconScale by animateFloatAsState(
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "floating_nav_icon_scale_$testTag"
+    )
+
     Surface(
         shape = RoundedCornerShape(26.dp),
         color = pillBackground,
@@ -420,12 +505,16 @@ private fun RowScope.FloatingPillNavItem(
         modifier = Modifier
             .weight(1f)
             .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                scaleX = activePillScale
+                scaleY = activePillScale
+            }
             .clip(RoundedCornerShape(26.dp))
             .semantics {
                 this.role = Role.Tab
                 this.selected = selected
             }
-            .clickable(onClick = onClick)
+            .expressiveClick(onClick = onClick)
             .testTag(testTag)
     ) {
         Column(
@@ -437,7 +526,12 @@ private fun RowScope.FloatingPillNavItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = itemContentColor,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer {
+                        scaleX = activeIconScale
+                        scaleY = activeIconScale
+                    }
             )
             Text(
                 text = label,

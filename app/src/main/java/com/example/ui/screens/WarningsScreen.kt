@@ -97,6 +97,8 @@ import com.example.ui.components.NetworkErrorBanner
 import com.example.ui.components.OfflineCacheChip
 import com.example.ui.components.WarningHighlighter
 import com.example.ui.components.expressiveClick
+import com.example.ui.components.expressivePressFeedback
+import com.example.ui.components.rememberExpressivePressController
 import com.example.ui.theme.LocalPowerColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -272,9 +274,13 @@ fun WarningsScreen(
                                     .fillMaxWidth()
                                     .testTag("warnings_segmented_row")
                             ) {
+                                val channelsTabController = rememberExpressivePressController {
+                                    activeSubTab = WarningsSubTab.CHANNEL_NEWS
+                                }
                                 SegmentedButton(
                                     selected = activeSubTab == WarningsSubTab.CHANNEL_NEWS,
-                                    onClick = { activeSubTab = WarningsSubTab.CHANNEL_NEWS },
+                                    onClick = channelsTabController::onPrimaryClick,
+                                    interactionSource = channelsTabController.interactionSource,
                                     colors = warningsSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                     icon = {
@@ -289,6 +295,7 @@ fun WarningsScreen(
                                         }
                                     },
                                     modifier = Modifier
+                                        .expressivePressFeedback(channelsTabController)
                                         .minimumInteractiveComponentSize()
                                         .testTag("subtab_warning_channels")
                                 ) {
@@ -298,9 +305,13 @@ fun WarningsScreen(
                                     )
                                 }
 
+                                val sitrepTabController = rememberExpressivePressController {
+                                    activeSubTab = WarningsSubTab.ALERTS_SITREP
+                                }
                                 SegmentedButton(
                                     selected = activeSubTab == WarningsSubTab.ALERTS_SITREP,
-                                    onClick = { activeSubTab = WarningsSubTab.ALERTS_SITREP },
+                                    onClick = sitrepTabController::onPrimaryClick,
+                                    interactionSource = sitrepTabController.interactionSource,
                                     colors = warningsSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                     icon = {
@@ -315,6 +326,7 @@ fun WarningsScreen(
                                         }
                                     },
                                     modifier = Modifier
+                                        .expressivePressFeedback(sitrepTabController)
                                         .minimumInteractiveComponentSize()
                                         .testTag("subtab_alerts_sitrep")
                                 ) {
@@ -353,9 +365,13 @@ fun WarningsScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         item(key = "important_only_chip") {
+                                            val importantChipController = rememberExpressivePressController(
+                                                onClick = onToggleImportantOnly
+                                            )
                                             FilterChip(
                                                 selected = uiState.importantOnlyFilter,
-                                                onClick = onToggleImportantOnly,
+                                                onClick = importantChipController::onPrimaryClick,
+                                                interactionSource = importantChipController.interactionSource,
                                                 label = {
                                                     Text(
                                                         text = stringResource(R.string.filter_important_only),
@@ -389,15 +405,20 @@ fun WarningsScreen(
                                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                                 ),
                                                 modifier = Modifier
+                                                    .expressivePressFeedback(importantChipController)
                                                     .minimumInteractiveComponentSize()
                                                     .testTag("filter_important_only_chip")
                                             )
                                         }
 
                                         item(key = "channels_chip") {
+                                            val channelsChipController = rememberExpressivePressController {
+                                                showChannelsDialog = true
+                                            }
                                             FilterChip(
                                                 selected = false,
-                                                onClick = { showChannelsDialog = true },
+                                                onClick = channelsChipController::onPrimaryClick,
+                                                interactionSource = channelsChipController.interactionSource,
                                                 label = {
                                                     Text(
                                                         text = "Канали ($enabledCount)",
@@ -422,6 +443,7 @@ fun WarningsScreen(
                                                     FilterChipDefaults.filterChipColors()
                                                 },
                                                 modifier = Modifier
+                                                    .expressivePressFeedback(channelsChipController)
                                                     .minimumInteractiveComponentSize()
                                                     .testTag("channels_settings_chip")
                                             )
@@ -797,22 +819,25 @@ private fun WarningChannelsDialog(
                             .weight(1f)
                             .testTag("custom_channel_input")
                     )
-                    Button(
-                        onClick = {
-                            coroutineScope.launch {
-                                val added = onAddCustomChannel(customInput)
-                                if (added) {
-                                    customInput = ""
-                                    inputError = null
-                                } else {
-                                    inputError = "Введіть коректне @ім'я"
-                                }
+                    val addChannelController = rememberExpressivePressController {
+                        coroutineScope.launch {
+                            val added = onAddCustomChannel(customInput)
+                            if (added) {
+                                customInput = ""
+                                inputError = null
+                            } else {
+                                inputError = "Введіть коректне @ім'я"
                             }
-                        },
+                        }
+                    }
+                    Button(
+                        onClick = addChannelController::onPrimaryClick,
+                        interactionSource = addChannelController.interactionSource,
                         shape = RoundedCornerShape(16.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
                         modifier = Modifier
                             .padding(top = 4.dp)
+                            .expressivePressFeedback(addChannelController)
                             .minimumInteractiveComponentSize()
                             .testTag("add_custom_channel_button")
                     ) {

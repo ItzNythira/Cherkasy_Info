@@ -51,8 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +94,6 @@ fun BackgroundCustomizationSection(
     onApplyGradientPreset: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
     var editingSlot by remember { mutableStateOf<EditingBgColorSlot?>(null) }
 
     val primaryColor = resolveBackgroundPrimaryColor(uiCustomization)
@@ -151,12 +148,13 @@ fun BackgroundCustomizationSection(
                     ),
                     label = "bg_mode_btn_bg_$index"
                 )
+                val modePressController = rememberExpressivePressController {
+                    onSelectBackgroundMode(mode)
+                }
                 SegmentedButton(
                     selected = isSelected,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectBackgroundMode(mode)
-                    },
+                    onClick = modePressController::onPrimaryClick,
+                    interactionSource = modePressController.interactionSource,
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = activeBg
                     ),
@@ -165,6 +163,7 @@ fun BackgroundCustomizationSection(
                         count = modeOptions.size
                     ),
                     modifier = Modifier
+                        .expressivePressFeedback(modePressController)
                         .minimumInteractiveComponentSize()
                         .testTag("bg_mode_option_${mode.name.lowercase()}")
                 ) {
@@ -198,10 +197,7 @@ fun BackgroundCustomizationSection(
                         hex = uiCustomization.bgPrimaryHex,
                         color = primaryColor,
                         testTag = "bg_color_primary_chip",
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            editingSlot = EditingBgColorSlot.PRIMARY
-                        },
+                        onClick = { editingSlot = EditingBgColorSlot.PRIMARY },
                         modifier = Modifier.weight(1f)
                     )
 
@@ -211,10 +207,7 @@ fun BackgroundCustomizationSection(
                             hex = uiCustomization.bgSecondaryHex,
                             color = secondaryColor,
                             testTag = "bg_color_secondary_chip",
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                editingSlot = EditingBgColorSlot.SECONDARY
-                            },
+                            onClick = { editingSlot = EditingBgColorSlot.SECONDARY },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -266,7 +259,6 @@ fun BackgroundCustomizationSection(
                                     .clip(chipShape)
                                     .minimumInteractiveComponentSize()
                                     .expressiveClick {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onApplyGradientPreset(preset.primaryHex, preset.secondaryHex)
                                     }
                                     .testTag("bg_gradient_preset_${preset.id}")
@@ -414,7 +406,6 @@ private fun BackgroundHexColorDialog(
     onDismiss: () -> Unit,
     onApply: (String) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
     var hexInput by remember(initialHex) {
         mutableStateOf(normalizeHexColor(initialHex))
     }
@@ -514,7 +505,6 @@ private fun BackgroundHexColorDialog(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .expressiveClick {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     hexInput = swatch.hex
                                 }
                                 .testTag("bg_quick_swatch_${swatch.hex.removePrefix("#").lowercase()}")
@@ -580,14 +570,18 @@ private fun BackgroundHexColorDialog(
             }
         },
         confirmButton = {
+            val applyController = rememberExpressivePressController(enabled = isValid) {
+                if (isValid) {
+                    onApply(normalizeHexColor(hexInput))
+                }
+            }
             Button(
-                onClick = {
-                    if (isValid) {
-                        onApply(normalizeHexColor(hexInput))
-                    }
-                },
+                onClick = applyController::onPrimaryClick,
+                interactionSource = applyController.interactionSource,
                 enabled = isValid,
-                modifier = Modifier.testTag("bg_custom_color_apply_button")
+                modifier = Modifier
+                    .expressivePressFeedback(applyController)
+                    .testTag("bg_custom_color_apply_button")
             ) {
                 Text(stringResource(R.string.action_apply))
             }

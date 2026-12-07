@@ -486,23 +486,26 @@ fun SettingsBottomSheet(
                                 .testTag("settings_custom_minutes_input")
                         )
 
+                        val applyCustomMinutesController = rememberExpressivePressController {
+                            val parsed = customMinutesText.toIntOrNull()
+                            if (parsed == null ||
+                                parsed < SettingsRepository.MIN_CUSTOM_LEAD_MINUTES ||
+                                parsed > SettingsRepository.MAX_CUSTOM_LEAD_MINUTES
+                            ) {
+                                customInputError = "Від 1 до 120 хв"
+                            } else {
+                                customInputError = null
+                                onSetLeadMinutes(parsed)
+                            }
+                        }
                         Button(
-                            onClick = {
-                                val parsed = customMinutesText.toIntOrNull()
-                                if (parsed == null ||
-                                    parsed < SettingsRepository.MIN_CUSTOM_LEAD_MINUTES ||
-                                    parsed > SettingsRepository.MAX_CUSTOM_LEAD_MINUTES
-                                ) {
-                                    customInputError = "Від 1 до 120 хв"
-                                } else {
-                                    customInputError = null
-                                    onSetLeadMinutes(parsed)
-                                }
-                            },
+                            onClick = applyCustomMinutesController::onPrimaryClick,
+                            interactionSource = applyCustomMinutesController.interactionSource,
                             shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                             modifier = Modifier
                                 .padding(top = 6.dp)
+                                .expressivePressFeedback(applyCustomMinutesController)
                                 .minimumInteractiveComponentSize()
                                 .testTag("settings_apply_custom_minutes")
                         ) {
@@ -601,9 +604,13 @@ fun SettingsBottomSheet(
                                     ),
                                     label = "theme_btn_bg_$index"
                                 )
+                                val themePressController = rememberExpressivePressController {
+                                    onSelectTheme(mode)
+                                }
                                 SegmentedButton(
                                     selected = isSelected,
-                                    onClick = { onSelectTheme(mode) },
+                                    onClick = themePressController::onPrimaryClick,
+                                    interactionSource = themePressController.interactionSource,
                                     colors = SegmentedButtonDefaults.colors(
                                         activeContainerColor = activeBg
                                     ),
@@ -612,6 +619,7 @@ fun SettingsBottomSheet(
                                         count = themeOptions.size
                                     ),
                                     modifier = Modifier
+                                        .expressivePressFeedback(themePressController)
                                         .minimumInteractiveComponentSize()
                                         .testTag("theme_option_${mode.name.lowercase()}")
                                 ) {
@@ -678,9 +686,13 @@ fun SettingsBottomSheet(
                                 ),
                                 label = "preset_content_$index"
                             )
+                            val presetPressController = rememberExpressivePressController {
+                                onUpdatePreset(preset)
+                            }
                             SegmentedButton(
                                 selected = isSelected,
-                                onClick = { onUpdatePreset(preset) },
+                                onClick = presetPressController::onPrimaryClick,
+                                interactionSource = presetPressController.interactionSource,
                                 colors = SegmentedButtonDefaults.colors(
                                     activeContainerColor = activeBg,
                                     activeContentColor = activeContent
@@ -690,6 +702,7 @@ fun SettingsBottomSheet(
                                     count = presetOptions.size
                                 ),
                                 modifier = Modifier
+                                    .expressivePressFeedback(presetPressController)
                                     .minimumInteractiveComponentSize()
                                     .testTag("preset_option_${preset.name.lowercase()}")
                             ) {
@@ -1029,9 +1042,13 @@ private fun <T : Enum<T>> CustomizationOptionRow(
                     ),
                     label = "${tagPrefix}_content_$index"
                 )
+                val optionPressController = rememberExpressivePressController {
+                    onSelect(value)
+                }
                 SegmentedButton(
                     selected = isSelected,
-                    onClick = { onSelect(value) },
+                    onClick = optionPressController::onPrimaryClick,
+                    interactionSource = optionPressController.interactionSource,
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = activeBg,
                         activeContentColor = activeContent
@@ -1041,6 +1058,7 @@ private fun <T : Enum<T>> CustomizationOptionRow(
                         count = options.size
                     ),
                     modifier = Modifier
+                        .expressivePressFeedback(optionPressController)
                         .minimumInteractiveComponentSize()
                         .testTag("${tagPrefix}_${value.name.lowercase()}")
                 ) {

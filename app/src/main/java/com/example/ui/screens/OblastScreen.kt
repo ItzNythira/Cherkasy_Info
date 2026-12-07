@@ -91,6 +91,8 @@ import com.example.ui.SvitloUiState
 import com.example.ui.components.NetworkErrorBanner
 import com.example.ui.components.OfflineCacheChip
 import com.example.ui.components.expressiveClick
+import com.example.ui.components.expressivePressFeedback
+import com.example.ui.components.rememberExpressivePressController
 import com.example.ui.theme.ExpressiveOnPowerOffContainerDark
 import com.example.ui.theme.ExpressiveOnPowerOffContainerLight
 import com.example.ui.theme.ExpressiveOnPowerOnContainerDark
@@ -240,9 +242,13 @@ fun OblastScreen(
                                     .fillMaxWidth()
                                     .testTag("oblast_segmented_row")
                             ) {
+                                val allQueuesPressController = rememberExpressivePressController {
+                                    activeSubTab = OblastSubTab.ALL_QUEUES
+                                }
                                 SegmentedButton(
                                     selected = activeSubTab == OblastSubTab.ALL_QUEUES,
-                                    onClick = { activeSubTab = OblastSubTab.ALL_QUEUES },
+                                    onClick = allQueuesPressController::onPrimaryClick,
+                                    interactionSource = allQueuesPressController.interactionSource,
                                     colors = oblastSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                     icon = {
@@ -257,15 +263,20 @@ fun OblastScreen(
                                         }
                                     },
                                     modifier = Modifier
+                                        .expressivePressFeedback(allQueuesPressController)
                                         .minimumInteractiveComponentSize()
                                         .testTag("subtab_all_queues")
                                 ) {
                                     Text(stringResource(R.string.subtab_all_queues))
                                 }
 
+                                val newsPressController = rememberExpressivePressController {
+                                    activeSubTab = OblastSubTab.CHANNEL_NEWS
+                                }
                                 SegmentedButton(
                                     selected = activeSubTab == OblastSubTab.CHANNEL_NEWS,
-                                    onClick = { activeSubTab = OblastSubTab.CHANNEL_NEWS },
+                                    onClick = newsPressController::onPrimaryClick,
+                                    interactionSource = newsPressController.interactionSource,
                                     colors = oblastSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                     icon = {
@@ -280,6 +291,7 @@ fun OblastScreen(
                                         }
                                     },
                                     modifier = Modifier
+                                        .expressivePressFeedback(newsPressController)
                                         .minimumInteractiveComponentSize()
                                         .testTag("subtab_channel_news")
                                 ) {
