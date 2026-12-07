@@ -82,9 +82,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BackgroundMode
 import com.example.data.CardStyle
 import com.example.data.StylePreset
 import com.example.data.UiCustomizationState
+import com.example.data.contrastColorFor
+import com.example.data.resolveBackgroundPrimaryColor
 import com.example.model.AirAlertStatus
 import com.example.model.WarningChannelConfig
 import com.example.model.WarningPost
@@ -136,16 +139,30 @@ fun WarningsScreen(
     }
 
     val enabledCount = uiState.channels.count { it.isEnabled }
+    val isCustomBackground = uiCustomization.bgMode != BackgroundMode.SYSTEM
+    val bgContrastColor = if (isCustomBackground) {
+        contrastColorFor(resolveBackgroundPrimaryColor(uiCustomization))
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val bgSecondaryContrastColor = if (isCustomBackground) {
+        bgContrastColor.copy(alpha = 0.78f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (isCustomBackground) Color.Transparent else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.systemBars.only(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal
         ),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = if (isCustomBackground) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    titleContentColor = bgContrastColor,
+                    actionIconContentColor = bgContrastColor
                 ),
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -165,7 +182,7 @@ fun WarningsScreen(
                         Text(
                             text = uiState.lastSyncLabel ?: "Моніторинг загроз • Черкащина",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = bgSecondaryContrastColor
                         )
                     }
                 },
@@ -219,7 +236,7 @@ fun WarningsScreen(
                         Text(
                             text = "Оновлення моніторингу…",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = bgSecondaryContrastColor
                         )
                     }
                 }
@@ -242,6 +259,14 @@ fun WarningsScreen(
                             .testTag("warnings_feed_list")
                     ) {
                         item(key = "warnings_subtab_segmented") {
+                            val warningsSegmentedColors = if (isCustomBackground) {
+                                SegmentedButtonDefaults.colors(
+                                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.78f),
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else {
+                                SegmentedButtonDefaults.colors()
+                            }
                             SingleChoiceSegmentedButtonRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -250,6 +275,7 @@ fun WarningsScreen(
                                 SegmentedButton(
                                     selected = activeSubTab == WarningsSubTab.CHANNEL_NEWS,
                                     onClick = { activeSubTab = WarningsSubTab.CHANNEL_NEWS },
+                                    colors = warningsSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                     icon = {
                                         SegmentedButtonDefaults.Icon(
@@ -275,6 +301,7 @@ fun WarningsScreen(
                                 SegmentedButton(
                                     selected = activeSubTab == WarningsSubTab.ALERTS_SITREP,
                                     onClick = { activeSubTab = WarningsSubTab.ALERTS_SITREP },
+                                    colors = warningsSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                     icon = {
                                         SegmentedButtonDefaults.Icon(
@@ -348,6 +375,16 @@ fun WarningsScreen(
                                                 },
                                                 shape = RoundedCornerShape(16.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
+                                                    containerColor = if (isCustomBackground) {
+                                                        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.80f)
+                                                    } else {
+                                                        Color.Unspecified
+                                                    },
+                                                    labelColor = if (isCustomBackground) {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    } else {
+                                                        Color.Unspecified
+                                                    },
                                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                                 ),
@@ -375,6 +412,15 @@ fun WarningsScreen(
                                                     )
                                                 },
                                                 shape = RoundedCornerShape(16.dp),
+                                                colors = if (isCustomBackground) {
+                                                    FilterChipDefaults.filterChipColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.80f),
+                                                        labelColor = MaterialTheme.colorScheme.onSurface,
+                                                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                } else {
+                                                    FilterChipDefaults.filterChipColors()
+                                                },
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
                                                     .testTag("channels_settings_chip")

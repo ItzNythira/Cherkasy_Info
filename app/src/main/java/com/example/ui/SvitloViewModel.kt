@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AccentColorOption
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
+import com.example.data.BackgroundMode
 import com.example.data.CustomizationManager
 import com.example.data.PowerRepository
 import com.example.data.SettingsRepository
@@ -429,6 +430,30 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
     fun updateCustomHexColor(hex: String) {
         viewModelScope.launch {
             customizationManager.updateCustomHexColor(hex)
+        }
+    }
+
+    fun updateBackgroundMode(mode: BackgroundMode) {
+        viewModelScope.launch {
+            customizationManager.updateBackgroundMode(mode)
+        }
+    }
+
+    fun updateBgPrimaryHex(hex: String) {
+        viewModelScope.launch {
+            customizationManager.updateBgPrimaryHex(hex)
+        }
+    }
+
+    fun updateBgSecondaryHex(hex: String) {
+        viewModelScope.launch {
+            customizationManager.updateBgSecondaryHex(hex)
+        }
+    }
+
+    fun applyBackgroundGradientPreset(primaryHex: String, secondaryHex: String) {
+        viewModelScope.launch {
+            customizationManager.applyBackgroundGradientPreset(primaryHex, secondaryHex)
         }
     }
 

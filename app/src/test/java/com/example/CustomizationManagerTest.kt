@@ -3,9 +3,13 @@ package com.example
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.data.AccentColorOption
+import com.example.data.BackgroundMode
 import com.example.data.CardStyle
 import com.example.data.CornerRadiusOption
 import com.example.data.CustomizationManager
+import com.example.data.DARK_BACKGROUND_GRADIENT_PRESETS
+import com.example.data.DEFAULT_BG_PRIMARY_HEX
+import com.example.data.DEFAULT_BG_SECONDARY_HEX
 import com.example.data.DEFAULT_CUSTOM_HEX_COLOR
 import com.example.data.StylePreset
 import com.example.data.UiCustomizationState
@@ -13,6 +17,8 @@ import com.example.data.contrastColorFor
 import com.example.data.isValidHexColor
 import com.example.data.normalizeHexColor
 import com.example.data.resolveAccentColors
+import com.example.data.resolveBackgroundPrimaryColor
+import com.example.data.resolveBackgroundSecondaryColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,6 +37,9 @@ class CustomizationManagerTest {
         assertEquals(32.dp, state.cornerRadius.dp)
         assertEquals(AccentColorOption.SYSTEM_EMERALD, state.accentColor)
         assertEquals(DEFAULT_CUSTOM_HEX_COLOR, state.customHexColor)
+        assertEquals(BackgroundMode.SYSTEM, state.bgMode)
+        assertEquals(DEFAULT_BG_PRIMARY_HEX, state.bgPrimaryHex)
+        assertEquals(DEFAULT_BG_SECONDARY_HEX, state.bgSecondaryHex)
     }
 
     @Test
@@ -106,5 +115,40 @@ class CustomizationManagerTest {
         assertEquals(Color(0xFFAD1457), darkPalette.accent)
         assertEquals(Color(0xFFFFFFFF), darkPalette.onAccent)
         assertEquals(Color(0xFF111318), contrastColorFor(Color(0xFFFFB74D)))
+    }
+
+    @Test
+    fun backgroundPresetsAndResolvers_haveExpectedHexValues() {
+        assertEquals(3, DARK_BACKGROUND_GRADIENT_PRESETS.size)
+        val nightDnipro = DARK_BACKGROUND_GRADIENT_PRESETS[0]
+        assertEquals("Нічний Дніпро", nightDnipro.labelUk)
+        assertEquals("#0A1128", nightDnipro.primaryHex)
+        assertEquals("#1C2541", nightDnipro.secondaryHex)
+
+        val deepOnyx = DARK_BACKGROUND_GRADIENT_PRESETS[1]
+        assertEquals("Глибокий Онікс", deepOnyx.labelUk)
+        assertEquals("#101012", deepOnyx.primaryHex)
+        assertEquals("#202024", deepOnyx.secondaryHex)
+
+        val cossackSunset = DARK_BACKGROUND_GRADIENT_PRESETS[2]
+        assertEquals("Козацький Захід", cossackSunset.labelUk)
+        assertEquals("#280A15", cossackSunset.primaryHex)
+        assertEquals("#120E16", cossackSunset.secondaryHex)
+
+        val customState = UiCustomizationState(
+            bgMode = BackgroundMode.GRADIENT,
+            bgPrimaryHex = nightDnipro.primaryHex,
+            bgSecondaryHex = nightDnipro.secondaryHex
+        )
+        assertEquals(Color(0xFF0A1128), resolveBackgroundPrimaryColor(customState))
+        assertEquals(Color(0xFF1C2541), resolveBackgroundSecondaryColor(customState))
+
+        val invalidFallbackState = UiCustomizationState(
+            bgMode = BackgroundMode.SOLID,
+            bgPrimaryHex = "INVALID",
+            bgSecondaryHex = "BAD"
+        )
+        assertEquals(Color(0xFF121216), resolveBackgroundPrimaryColor(invalidFallbackState))
+        assertEquals(Color(0xFF1E1F28), resolveBackgroundSecondaryColor(invalidFallbackState))
     }
 }

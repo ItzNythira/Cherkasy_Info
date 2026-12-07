@@ -61,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -71,8 +72,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BackgroundMode
 import com.example.data.ScheduleCalculator
 import com.example.data.UiCustomizationState
+import com.example.data.contrastColorFor
+import com.example.data.resolveBackgroundPrimaryColor
 import com.example.model.AirAlertStatus
 import com.example.model.KYIV_ZONE
 import com.example.model.ScheduleDay
@@ -118,15 +122,30 @@ fun SvitloHomeScreen(
         airAlertStatus is AirAlertStatus.Yellow
     var showQueueSelectorSheet by rememberSaveable { mutableStateOf(false) }
 
+    val isCustomBackground = uiCustomization.bgMode != BackgroundMode.SYSTEM
+    val bgContrastColor = if (isCustomBackground) {
+        contrastColorFor(resolveBackgroundPrimaryColor(uiCustomization))
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val bgSecondaryContrastColor = if (isCustomBackground) {
+        bgContrastColor.copy(alpha = 0.78f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (isCustomBackground) Color.Transparent else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.systemBars.only(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal
         ),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = if (isCustomBackground) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    titleContentColor = bgContrastColor,
+                    actionIconContentColor = bgContrastColor
                 ),
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -148,7 +167,7 @@ fun SvitloHomeScreen(
                         Text(
                             text = uiState.lastSyncLabel ?: "Черкасиобленерго",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = bgSecondaryContrastColor,
                             modifier = Modifier.testTag("last_sync_subtitle")
                         )
                     }
@@ -206,7 +225,7 @@ fun SvitloHomeScreen(
                         Text(
                             text = stringResource(R.string.loading_schedule),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = bgSecondaryContrastColor
                         )
                     }
                 }
@@ -269,7 +288,7 @@ fun SvitloHomeScreen(
                                 Text(
                                     text = "Ваші черги",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = bgSecondaryContrastColor,
                                     modifier = Modifier.padding(end = 12.dp)
                                 )
                                 CompactQueueDropdownButton(
@@ -333,6 +352,15 @@ fun SvitloHomeScreen(
                                     ?.let { "Завтра ($it)" }
                                     ?: stringResource(R.string.day_tomorrow)
 
+                                val daySegmentedColors = if (isCustomBackground) {
+                                    SegmentedButtonDefaults.colors(
+                                        inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.78f),
+                                        inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                                    )
+                                } else {
+                                    SegmentedButtonDefaults.colors()
+                                }
+
                                 SingleChoiceSegmentedButtonRow(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -341,6 +369,7 @@ fun SvitloHomeScreen(
                                     SegmentedButton(
                                         selected = uiState.selectedDay == ScheduleDay.TODAY,
                                         onClick = { onSelectDay(ScheduleDay.TODAY) },
+                                        colors = daySegmentedColors,
                                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                         icon = {
                                             SegmentedButtonDefaults.Icon(
@@ -366,6 +395,7 @@ fun SvitloHomeScreen(
                                     SegmentedButton(
                                         selected = uiState.selectedDay == ScheduleDay.TOMORROW,
                                         onClick = { onSelectDay(ScheduleDay.TOMORROW) },
+                                        colors = daySegmentedColors,
                                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                         icon = {
                                             SegmentedButtonDefaults.Icon(

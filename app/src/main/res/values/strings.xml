@@ -43,7 +43,7 @@
     <string name="action_collapse">Згорнути</string>
     <string name="action_close">Закрити</string>
     <string name="about_title">Про додаток</string>
-    <string name="about_version_badge">v2.2.0 Nightly: Amber</string>
+    <string name="about_version_badge">v2.2.0 Nightly: Bismuth</string>
     <string name="about_credits">Створено за допомогою Google AI Studio with Gemini</string>
     <string name="about_author">Автор: ItzNythira</string>
     <string name="about_license">Ліцензія: GNU Affero General Public License v3.0 (GNU AGPLv3)</string>
@@ -126,4 +126,13 @@
     <string name="settings_auto_sync_toggle">Автоматичне оновлення</string>
     <string name="settings_auto_sync_interval_label">Інтервал оновлення</string>
     <string name="settings_auto_sync_subtitle">Періодично перевіряє графіки відключень та статус тривоги, автоматично оновлюючи віджет на робочому столі (у фоні мінімум 15 хв через обмеження Android).</string>
+    <string name="customization_background_title">Фон інтерфейсу</string>
+    <string name="bg_mode_system">Системний</string>
+    <string name="bg_mode_solid">Однотонний</string>
+    <string name="bg_mode_gradient">Градієнт</string>
+    <string name="bg_color_primary_label">Колір 1</string>
+    <string name="bg_color_secondary_label">Колір 2</string>
+    <string name="bg_gradient_presets_label">Швидкі темні градієнти</string>
+    <string name="bg_color_dialog_title">Колір фону</string>
+    <string name="bg_color_preview_sample">Черкаси Info+ • Графіки</string>
 </resources>

@@ -20,6 +20,8 @@ private val Context.customizationDataStore: DataStore<Preferences> by preference
 )
 
 const val DEFAULT_CUSTOM_HEX_COLOR = "#1565C0"
+const val DEFAULT_BG_PRIMARY_HEX = "#121216"
+const val DEFAULT_BG_SECONDARY_HEX = "#1E1F28"
 private val HEX_COLOR_REGEX = Regex("^#[0-9A-Fa-f]{6}$")
 
 fun contrastColorFor(background: Color): Color {
@@ -66,6 +68,41 @@ enum class CornerRadiusOption(val dp: Dp) {
     ROUNDED(20.dp),
     COMPACT(12.dp)
 }
+
+enum class BackgroundMode(val labelUk: String) {
+    SYSTEM("Системний"),
+    SOLID("Однотонний"),
+    GRADIENT("Градієнт")
+}
+
+@Immutable
+data class BackgroundGradientPreset(
+    val id: String,
+    val labelUk: String,
+    val primaryHex: String,
+    val secondaryHex: String
+)
+
+val DARK_BACKGROUND_GRADIENT_PRESETS = listOf(
+    BackgroundGradientPreset(
+        id = "night_dnipro",
+        labelUk = "Нічний Дніпро",
+        primaryHex = "#0A1128",
+        secondaryHex = "#1C2541"
+    ),
+    BackgroundGradientPreset(
+        id = "deep_onyx",
+        labelUk = "Глибокий Онікс",
+        primaryHex = "#101012",
+        secondaryHex = "#202024"
+    ),
+    BackgroundGradientPreset(
+        id = "cossack_sunset",
+        labelUk = "Козацький Захід",
+        primaryHex = "#280A15",
+        secondaryHex = "#120E16"
+    )
+)
 
 enum class AccentColorOption(
     val darkColor: Color,
@@ -222,8 +259,19 @@ data class UiCustomizationState(
     val alertStyle: CardStyle = CardStyle.SOLID_TONAL,
     val cornerRadius: CornerRadiusOption = CornerRadiusOption.ULTRA_ROUNDED,
     val accentColor: AccentColorOption = AccentColorOption.SYSTEM_EMERALD,
-    val customHexColor: String = DEFAULT_CUSTOM_HEX_COLOR
+    val customHexColor: String = DEFAULT_CUSTOM_HEX_COLOR,
+    val bgMode: BackgroundMode = BackgroundMode.SYSTEM,
+    val bgPrimaryHex: String = DEFAULT_BG_PRIMARY_HEX,
+    val bgSecondaryHex: String = DEFAULT_BG_SECONDARY_HEX
 )
+
+fun resolveBackgroundPrimaryColor(state: UiCustomizationState): Color {
+    return parseHexColorOrNull(state.bgPrimaryHex) ?: Color(0xFF121216)
+}
+
+fun resolveBackgroundSecondaryColor(state: UiCustomizationState): Color {
+    return parseHexColorOrNull(state.bgSecondaryHex) ?: Color(0xFF1E1F28)
+}
 
 class CustomizationManager(private val context: Context) {
 
@@ -235,6 +283,9 @@ class CustomizationManager(private val context: Context) {
         private val KEY_CORNER_RADIUS = stringPreferencesKey("corner_radius")
         private val KEY_ACCENT_COLOR = stringPreferencesKey("accent_color")
         private val KEY_CUSTOM_HEX_COLOR = stringPreferencesKey("custom_hex_color")
+        private val KEY_BG_MODE = stringPreferencesKey("bg_mode")
+        private val KEY_BG_PRIMARY_HEX = stringPreferencesKey("bg_primary_hex")
+        private val KEY_BG_SECONDARY_HEX = stringPreferencesKey("bg_secondary_hex")
 
         fun stateForPreset(preset: StylePreset): UiCustomizationState {
             return when (preset) {
@@ -274,7 +325,10 @@ class CustomizationManager(private val context: Context) {
         updateCustomization { current ->
             stateForPreset(preset).copy(
                 accentColor = current.accentColor,
-                customHexColor = current.customHexColor
+                customHexColor = current.customHexColor,
+                bgMode = current.bgMode,
+                bgPrimaryHex = current.bgPrimaryHex,
+                bgSecondaryHex = current.bgSecondaryHex
             )
         }
     }
@@ -292,6 +346,41 @@ class CustomizationManager(private val context: Context) {
             current.copy(
                 accentColor = AccentColorOption.CUSTOM,
                 customHexColor = normalized
+            )
+        }
+    }
+
+    suspend fun updateBackgroundMode(mode: BackgroundMode) {
+        updateCustomization { current ->
+            current.copy(bgMode = mode)
+        }
+    }
+
+    suspend fun updateBgPrimaryHex(hex: String) {
+        val normalized = normalizeHexColor(hex)
+        if (!isValidHexColor(normalized)) return
+        updateCustomization { current ->
+            current.copy(bgPrimaryHex = normalized)
+        }
+    }
+
+    suspend fun updateBgSecondaryHex(hex: String) {
+        val normalized = normalizeHexColor(hex)
+        if (!isValidHexColor(normalized)) return
+        updateCustomization { current ->
+            current.copy(bgSecondaryHex = normalized)
+        }
+    }
+
+    suspend fun applyBackgroundGradientPreset(primaryHex: String, secondaryHex: String) {
+        val normalizedPrimary = normalizeHexColor(primaryHex)
+        val normalizedSecondary = normalizeHexColor(secondaryHex)
+        if (!isValidHexColor(normalizedPrimary) || !isValidHexColor(normalizedSecondary)) return
+        updateCustomization { current ->
+            current.copy(
+                bgMode = BackgroundMode.GRADIENT,
+                bgPrimaryHex = normalizedPrimary,
+                bgSecondaryHex = normalizedSecondary
             )
         }
     }
@@ -327,6 +416,19 @@ class CustomizationManager(private val context: Context) {
         } else {
             DEFAULT_CUSTOM_HEX_COLOR
         }
+        val bgMode = parseEnum(prefs[KEY_BG_MODE], BackgroundMode.SYSTEM)
+        val rawBgPrimary = prefs[KEY_BG_PRIMARY_HEX]
+        val bgPrimaryHex = if (rawBgPrimary != null && isValidHexColor(rawBgPrimary)) {
+            normalizeHexColor(rawBgPrimary)
+        } else {
+            DEFAULT_BG_PRIMARY_HEX
+        }
+        val rawBgSecondary = prefs[KEY_BG_SECONDARY_HEX]
+        val bgSecondaryHex = if (rawBgSecondary != null && isValidHexColor(rawBgSecondary)) {
+            normalizeHexColor(rawBgSecondary)
+        } else {
+            DEFAULT_BG_SECONDARY_HEX
+        }
 
         return UiCustomizationState(
             preset = preset,
@@ -335,7 +437,10 @@ class CustomizationManager(private val context: Context) {
             alertStyle = alertStyle,
             cornerRadius = cornerRadius,
             accentColor = accentColor,
-            customHexColor = customHexColor
+            customHexColor = customHexColor,
+            bgMode = bgMode,
+            bgPrimaryHex = bgPrimaryHex,
+            bgSecondaryHex = bgSecondaryHex
         )
     }
 
@@ -350,6 +455,9 @@ class CustomizationManager(private val context: Context) {
         prefs[KEY_CORNER_RADIUS] = state.cornerRadius.name
         prefs[KEY_ACCENT_COLOR] = state.accentColor.name
         prefs[KEY_CUSTOM_HEX_COLOR] = state.customHexColor
+        prefs[KEY_BG_MODE] = state.bgMode.name
+        prefs[KEY_BG_PRIMARY_HEX] = state.bgPrimaryHex
+        prefs[KEY_BG_SECONDARY_HEX] = state.bgSecondaryHex
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String?, default: T): T {

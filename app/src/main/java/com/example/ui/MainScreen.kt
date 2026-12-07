@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -63,6 +65,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.BackgroundMode
+import com.example.data.resolveBackgroundPrimaryColor
+import com.example.data.resolveBackgroundSecondaryColor
 import com.example.ui.components.AboutAppDialog
 import com.example.ui.components.SettingsBottomSheet
 import com.example.ui.components.SupportDeveloperBottomSheet
@@ -112,7 +117,27 @@ fun MainScreen(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val isCustomBackground = uiCustomization.bgMode != BackgroundMode.SYSTEM
+    val bgPrimaryColor = remember(uiCustomization.bgPrimaryHex) {
+        resolveBackgroundPrimaryColor(uiCustomization)
+    }
+    val bgSecondaryColor = remember(uiCustomization.bgSecondaryHex) {
+        resolveBackgroundSecondaryColor(uiCustomization)
+    }
+    val rootBackgroundModifier = when (uiCustomization.bgMode) {
+        BackgroundMode.SYSTEM -> Modifier.background(MaterialTheme.colorScheme.background)
+        BackgroundMode.SOLID -> Modifier.background(bgPrimaryColor)
+        BackgroundMode.GRADIENT -> Modifier.background(
+            Brush.verticalGradient(colors = listOf(bgPrimaryColor, bgSecondaryColor))
+        )
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .then(rootBackgroundModifier)
+            .testTag("app_root_container")
+    ) {
         val useNavigationRail = maxWidth >= 700.dp
 
         Scaffold(
@@ -129,6 +154,7 @@ fun MainScreen(
                     ) {
                         FloatingPillNavigationBar(
                             currentTab = currentTab,
+                            isCustomBackground = isCustomBackground,
                             onSelectTab = { currentTab = it }
                         )
                     }
@@ -140,7 +166,11 @@ fun MainScreen(
             ) {
                 if (useNavigationRail) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = if (isCustomBackground) {
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
                         modifier = Modifier
                             .fillMaxHeight()
                             .windowInsetsPadding(
@@ -218,6 +248,7 @@ fun MainScreen(
 
                         AppTab.OBLAST -> OblastScreen(
                             uiState = uiState,
+                            uiCustomization = uiCustomization,
                             onRefresh = { viewModel.refresh(isUserTriggered = true) },
                             onOpenSettings = { showSettingsSheet = true },
                             onTogglePinQueue = onPinToggleFromOblast
@@ -255,6 +286,10 @@ fun MainScreen(
             onUpdatePreset = viewModel::updatePreset,
             onUpdateAccentColor = viewModel::updateAccentColor,
             onUpdateCustomHexColor = viewModel::updateCustomHexColor,
+            onUpdateBackgroundMode = viewModel::updateBackgroundMode,
+            onUpdateBgPrimaryHex = viewModel::updateBgPrimaryHex,
+            onUpdateBgSecondaryHex = viewModel::updateBgSecondaryHex,
+            onApplyBackgroundGradientPreset = viewModel::applyBackgroundGradientPreset,
             onUpdateCustomization = viewModel::updateCustomization,
             onResetCustomization = viewModel::resetUiCustomization,
             onResetAllSettings = viewModel::resetAllPreferences,
@@ -276,6 +311,7 @@ fun MainScreen(
 @Composable
 private fun FloatingPillNavigationBar(
     currentTab: AppTab,
+    isCustomBackground: Boolean,
     onSelectTab: (AppTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -288,7 +324,11 @@ private fun FloatingPillNavigationBar(
     ) {
         Surface(
             shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = if (isCustomBackground) {
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
             tonalElevation = 4.dp,
             shadowElevation = 8.dp,
             border = BorderStroke(

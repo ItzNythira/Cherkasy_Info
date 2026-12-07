@@ -76,8 +76,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BackgroundMode
 import com.example.data.PowerRepository
 import com.example.data.ScheduleCalculator
+import com.example.data.UiCustomizationState
+import com.example.data.contrastColorFor
+import com.example.data.resolveBackgroundPrimaryColor
 import com.example.model.ALL_QUEUES
 import com.example.model.ChannelPost
 import com.example.model.DaySchedule
@@ -115,7 +119,8 @@ fun OblastScreen(
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
     onTogglePinQueue: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    uiCustomization: UiCustomizationState = UiCustomizationState()
 ) {
     var activeSubTab by rememberSaveable { mutableStateOf(OblastSubTab.ALL_QUEUES) }
     var nowKyiv by remember { mutableStateOf(ZonedDateTime.now(KYIV_ZONE)) }
@@ -128,16 +133,25 @@ fun OblastScreen(
     }
 
     val context = LocalContext.current
+    val isCustomBackground = uiCustomization.bgMode != BackgroundMode.SYSTEM
+    val bgContrastColor = if (isCustomBackground) {
+        contrastColorFor(resolveBackgroundPrimaryColor(uiCustomization))
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (isCustomBackground) Color.Transparent else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.systemBars.only(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal
         ),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = if (isCustomBackground) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    titleContentColor = bgContrastColor,
+                    actionIconContentColor = bgContrastColor
                 ),
                 title = {
                     Row(
@@ -213,6 +227,14 @@ fun OblastScreen(
                     ) {
                         // Sub-view Segmented Button
                         item(key = "oblast_segmented") {
+                            val oblastSegmentedColors = if (isCustomBackground) {
+                                SegmentedButtonDefaults.colors(
+                                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.78f),
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else {
+                                SegmentedButtonDefaults.colors()
+                            }
                             SingleChoiceSegmentedButtonRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -221,6 +243,7 @@ fun OblastScreen(
                                 SegmentedButton(
                                     selected = activeSubTab == OblastSubTab.ALL_QUEUES,
                                     onClick = { activeSubTab = OblastSubTab.ALL_QUEUES },
+                                    colors = oblastSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                     icon = {
                                         SegmentedButtonDefaults.Icon(
@@ -243,6 +266,7 @@ fun OblastScreen(
                                 SegmentedButton(
                                     selected = activeSubTab == OblastSubTab.CHANNEL_NEWS,
                                     onClick = { activeSubTab = OblastSubTab.CHANNEL_NEWS },
+                                    colors = oblastSegmentedColors,
                                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                     icon = {
                                         SegmentedButtonDefaults.Icon(
