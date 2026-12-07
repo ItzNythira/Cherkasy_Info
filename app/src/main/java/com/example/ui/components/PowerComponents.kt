@@ -1056,22 +1056,29 @@ fun ExpressiveIntervalProgressBar(
         val clamped = progress.coerceIn(0f, 1f)
         val centerY = size.height / 2f
         val strokePx = 4.dp.toPx()
+        val halfStroke = strokePx / 2f
         val trackStrokePx = 3.5.dp.toPx()
-        val startMargin = strokePx / 2f
-        val endMargin = size.width - strokePx / 2f
-        val usableWidth = (endMargin - startMargin).coerceAtLeast(1f)
-        val fillX = startMargin + usableWidth * clamped
+        val startMargin = halfStroke
+        val endMargin = (size.width - halfStroke).coerceAtLeast(startMargin)
+        val activeWidth = size.width * clamped
+        val gap = 5.dp.toPx()
 
-        val amplitude = 3.4.dp.toPx()
+        val maxSafeAmplitude = (centerY - halfStroke).coerceAtLeast(0f)
+        val amplitude = 3.4.dp.toPx().coerceAtMost(maxSafeAmplitude)
         val wavelength = 20.dp.toPx()
+        val isTinyActive = activeWidth <= strokePx * 1.6f
+
+        val inactiveStartX = when {
+            clamped <= 0f -> startMargin
+            isTinyActive -> (activeWidth + gap).coerceAtLeast(strokePx + gap)
+            else -> activeWidth + gap
+        }.coerceAtMost(endMargin)
 
         // Smooth flat remaining track line
-        val trackGap = if (clamped > 0.01f && clamped < 0.99f) 5.dp.toPx() else 0f
-        val trackStartX = (fillX + trackGap).coerceAtMost(endMargin)
-        if (trackStartX < endMargin) {
+        if (clamped < 0.99f && inactiveStartX < endMargin) {
             drawLine(
                 color = trackColor.copy(alpha = (trackColor.alpha * 1.4f).coerceAtMost(0.42f)),
-                start = Offset(trackStartX, centerY),
+                start = Offset(inactiveStartX, centerY),
                 end = Offset(endMargin, centerY),
                 strokeWidth = trackStrokePx,
                 cap = StrokeCap.Round
@@ -1084,39 +1091,51 @@ fun ExpressiveIntervalProgressBar(
             )
         }
 
-        // Animated sinusoidal wavy path for active elapsed portion
-        if (clamped > 0.005f) {
-            val wavePath = Path()
-            val stepPx = 2.dp.toPx().coerceAtLeast(1f)
-            var x = startMargin
-            var first = true
-            while (x <= fillX) {
-                val angle = ((x - startMargin) / wavelength) * (2f * PI.toFloat()) + phase
-                val y = centerY + sin(angle) * amplitude
-                if (first) {
-                    wavePath.moveTo(x, y)
-                    first = false
-                } else {
-                    wavePath.lineTo(x, y)
-                }
-                x += stepPx
-            }
-            val finalAngle = ((fillX - startMargin) / wavelength) * (2f * PI.toFloat()) + phase
-            val finalY = centerY + sin(finalAngle) * amplitude
-            if (first) {
-                wavePath.moveTo(startMargin, centerY)
-            }
-            wavePath.lineTo(fillX, finalY)
-
-            drawPath(
-                path = wavePath,
-                color = fillColor,
-                style = Stroke(
-                    width = strokePx,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
+        // Active elapsed portion: clean dot near 0%, full bounded sine wave thereafter
+        if (clamped > 0f) {
+            if (isTinyActive) {
+                drawCircle(
+                    color = fillColor,
+                    radius = halfStroke,
+                    center = Offset(halfStroke, centerY)
                 )
-            )
+            } else {
+                val waveEndX = (activeWidth - halfStroke).coerceIn(startMargin, endMargin)
+                val minY = (centerY - amplitude).coerceAtLeast(halfStroke)
+                val maxY = (centerY + amplitude).coerceAtMost((size.height - halfStroke).coerceAtLeast(minY))
+
+                val wavePath = Path()
+                val stepPx = 2.dp.toPx().coerceAtLeast(1f)
+                var x = startMargin
+                var first = true
+                while (x <= waveEndX) {
+                    val angle = ((x - startMargin) / wavelength) * (2f * PI.toFloat()) + phase
+                    val y = (centerY + sin(angle) * amplitude).coerceIn(minY, maxY)
+                    if (first) {
+                        wavePath.moveTo(x, y)
+                        first = false
+                    } else {
+                        wavePath.lineTo(x, y)
+                    }
+                    x += stepPx
+                }
+                val finalAngle = ((waveEndX - startMargin) / wavelength) * (2f * PI.toFloat()) + phase
+                val finalY = (centerY + sin(finalAngle) * amplitude).coerceIn(minY, maxY)
+                if (first) {
+                    wavePath.moveTo(startMargin, finalY)
+                }
+                wavePath.lineTo(waveEndX, finalY)
+
+                drawPath(
+                    path = wavePath,
+                    color = fillColor,
+                    style = Stroke(
+                        width = strokePx,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
         }
     }
 }
