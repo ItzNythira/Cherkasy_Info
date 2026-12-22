@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.BackgroundMode
+import com.example.data.MotionProfile
 import com.example.data.resolveBackgroundPrimaryColor
 import com.example.data.resolveBackgroundSecondaryColor
 import com.example.ui.components.AboutAppDialog
@@ -90,6 +91,9 @@ import com.example.ui.screens.MapScreen
 import com.example.ui.screens.OblastScreen
 import com.example.ui.screens.SvitloHomeScreen
 import com.example.ui.screens.WarningsScreen
+import com.example.ui.theme.LocalUiExperience
+import com.example.ui.theme.buildUiExperience
+import com.example.ui.theme.performConfiguredHaptic
 import kotlinx.coroutines.launch
 
 enum class AppTab {
@@ -109,6 +113,8 @@ fun MainScreen(
     val warningsUiState by viewModel.warningsUiState.collectAsStateWithLifecycle()
     val settingsState by viewModel.settingsState.collectAsStateWithLifecycle()
     val uiCustomization by viewModel.uiCustomization.collectAsStateWithLifecycle()
+    val extendedUi by viewModel.extendedUiState.collectAsStateWithLifecycle()
+    val uiExperience = remember(extendedUi) { buildUiExperience(extendedUi) }
     var currentTab by rememberSaveable { mutableStateOf(AppTab.SVITLO) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
@@ -117,21 +123,26 @@ fun MainScreen(
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    val onPinToggleFromOblast: (String) -> Unit = { queue ->
-        val wasPinned = queue in uiState.selectedQueues
-        viewModel.toggleQueue(queue)
+    val onShowMessage: (String) -> Unit = { message ->
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            val message = if (wasPinned) {
-                "Чергу $queue прибрано з головної"
-            } else {
-                "Чергу $queue закріплено на головній"
-            }
             snackbarHostState.showSnackbar(
                 message = message,
                 duration = SnackbarDuration.Short
             )
         }
+    }
+
+    val onPinToggleFromOblast: (String) -> Unit = { queue ->
+        val wasPinned = queue in uiState.selectedQueues
+        viewModel.toggleQueue(queue)
+        val displayQueue = extendedUi.displayNameFor(queue)
+        val message = if (wasPinned) {
+            "$displayQueue прибрано з головної"
+        } else {
+            "$displayQueue закріплено на головній"
+        }
+        onShowMessage(message)
     }
 
     val isCustomBackground = uiCustomization.bgMode != BackgroundMode.SYSTEM
@@ -149,7 +160,10 @@ fun MainScreen(
         )
     }
 
-    CompositionLocalProvider(LocalOverscrollConfiguration provides OverscrollConfiguration()) {
+    CompositionLocalProvider(
+        LocalOverscrollConfiguration provides OverscrollConfiguration(),
+        LocalUiExperience provides uiExperience
+    ) {
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
@@ -202,7 +216,7 @@ fun MainScreen(
                             selected = currentTab == AppTab.SVITLO,
                             onClick = {
                                 if (currentTab != AppTab.SVITLO) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    performConfiguredHaptic(haptic, extendedUi.hapticLevel)
                                     currentTab = AppTab.SVITLO
                                 }
                             },
@@ -219,7 +233,7 @@ fun MainScreen(
                             selected = currentTab == AppTab.OBLAST,
                             onClick = {
                                 if (currentTab != AppTab.OBLAST) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    performConfiguredHaptic(haptic, extendedUi.hapticLevel)
                                     currentTab = AppTab.OBLAST
                                 }
                             },
@@ -236,7 +250,7 @@ fun MainScreen(
                             selected = currentTab == AppTab.WARNINGS,
                             onClick = {
                                 if (currentTab != AppTab.WARNINGS) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    performConfiguredHaptic(haptic, extendedUi.hapticLevel)
                                     currentTab = AppTab.WARNINGS
                                 }
                             },
@@ -253,7 +267,7 @@ fun MainScreen(
                             selected = currentTab == AppTab.MAP,
                             onClick = {
                                 if (currentTab != AppTab.MAP) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    performConfiguredHaptic(haptic, extendedUi.hapticLevel)
                                     currentTab = AppTab.MAP
                                 }
                             },
@@ -273,26 +287,24 @@ fun MainScreen(
                     AnimatedContent(
                         targetState = currentTab,
                         transitionSpec = {
-                            if (targetState == AppTab.MAP || initialState == AppTab.MAP) {
-                                fadeIn(animationSpec = tween(200)) togetherWith
-                                    fadeOut(animationSpec = tween(150))
+                            val motion = uiExperience.motion
+                            if (targetState == AppTab.MAP || initialState == AppTab.MAP ||
+                                motion.profile == MotionProfile.MINIMAL
+                            ) {
+                                fadeIn(animationSpec = tween(motion.fadeDurationMs)) togetherWith
+                                    fadeOut(animationSpec = tween(motion.fadeDurationMs))
                             } else {
                                 val isForward = targetState.ordinal > initialState.ordinal
                                 val enter = fadeIn(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
+                                    animationSpec = tween(motion.fadeDurationMs)
                                 ) + slideInHorizontally(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
+                                    animationSpec = motion.slideOffsetSpec()
                                 ) { width -> if (isForward) width / 6 else -width / 6 }
-                                val exit = fadeOut(animationSpec = tween(150)) +
-                                    slideOutHorizontally(animationSpec = tween(150)) { width ->
-                                        if (isForward) -width / 6 else width / 6
-                                    }
+                                val exit = fadeOut(
+                                    animationSpec = tween((motion.fadeDurationMs * 0.8f).toInt().coerceAtLeast(60))
+                                ) + slideOutHorizontally(
+                                    animationSpec = motion.slideOffsetSpec()
+                                ) { width -> if (isForward) -width / 6 else width / 6 }
                                 enter togetherWith exit
                             }
                         },
@@ -307,6 +319,8 @@ fun MainScreen(
                                 onOpenSettings = { showSettingsSheet = true },
                                 onOpenWarningsTab = { currentTab = AppTab.WARNINGS },
                                 onToggleQueue = viewModel::toggleQueue,
+                                onSaveQueueAlias = viewModel::setQueueAlias,
+                                onShowMessage = onShowMessage,
                                 onSelectDay = viewModel::selectDay,
                                 onDismissEmergency = viewModel::dismissEmergencyAlert,
                                 onDismissGop = viewModel::dismissGopAlert
@@ -343,28 +357,40 @@ fun MainScreen(
     }
 
     if (showSettingsSheet) {
-        SettingsBottomSheet(
-            settings = settingsState,
-            uiCustomization = uiCustomization,
-            onSelectTheme = viewModel::setThemeMode,
-            onSetAutoSyncEnabled = viewModel::setAutoSyncEnabled,
-            onSetAutoSyncIntervalMinutes = viewModel::setAutoSyncIntervalMinutes,
-            onSetNotificationsEnabled = viewModel::setNotificationsEnabled,
-            onSetLeadMinutes = viewModel::setNotifyLeadMinutes,
-            onUpdatePreset = viewModel::updatePreset,
-            onUpdateAccentColor = viewModel::updateAccentColor,
-            onUpdateCustomHexColor = viewModel::updateCustomHexColor,
-            onUpdateBackgroundMode = viewModel::updateBackgroundMode,
-            onUpdateBgPrimaryHex = viewModel::updateBgPrimaryHex,
-            onUpdateBgSecondaryHex = viewModel::updateBgSecondaryHex,
-            onApplyBackgroundGradientPreset = viewModel::applyBackgroundGradientPreset,
-            onUpdateCustomization = viewModel::updateCustomization,
-            onResetCustomization = viewModel::resetUiCustomization,
-            onResetAllSettings = viewModel::resetAllPreferences,
-            onOpenSupport = { showSupportSheet = true },
-            onOpenAbout = { showAboutDialog = true },
-            onDismiss = { showSettingsSheet = false }
-        )
+        CompositionLocalProvider(LocalUiExperience provides uiExperience) {
+            SettingsBottomSheet(
+                settings = settingsState,
+                uiCustomization = uiCustomization,
+                extendedUi = extendedUi,
+                selectedQueues = uiState.selectedQueues,
+                onSelectTheme = viewModel::setThemeMode,
+                onSetAutoSyncEnabled = viewModel::setAutoSyncEnabled,
+                onSetAutoSyncIntervalMinutes = viewModel::setAutoSyncIntervalMinutes,
+                onSetNotificationsEnabled = viewModel::setNotificationsEnabled,
+                onSetLeadMinutes = viewModel::setNotifyLeadMinutes,
+                onUpdatePreset = viewModel::updatePreset,
+                onUpdateAccentColor = viewModel::updateAccentColor,
+                onUpdateCustomHexColor = viewModel::updateCustomHexColor,
+                onUpdateBackgroundMode = viewModel::updateBackgroundMode,
+                onUpdateBgPrimaryHex = viewModel::updateBgPrimaryHex,
+                onUpdateBgSecondaryHex = viewModel::updateBgSecondaryHex,
+                onApplyBackgroundGradientPreset = viewModel::applyBackgroundGradientPreset,
+                onApplyPalettePreset = viewModel::applyPowerPalettePreset,
+                onUpdateExtPowerOnHex = viewModel::updateExtendedPowerOnHex,
+                onUpdateExtPowerWarningHex = viewModel::updateExtendedPowerWarningHex,
+                onUpdateExtPowerOffHex = viewModel::updateExtendedPowerOffHex,
+                onUpdateMotionProfile = viewModel::updateMotionProfile,
+                onUpdateCardDensity = viewModel::updateCardDensity,
+                onUpdateHapticLevel = viewModel::updateHapticLevel,
+                onSaveQueueAlias = viewModel::setQueueAlias,
+                onUpdateCustomization = viewModel::updateCustomization,
+                onResetCustomization = viewModel::resetUiCustomization,
+                onResetAllSettings = viewModel::resetAllPreferences,
+                onOpenSupport = { showSupportSheet = true },
+                onOpenAbout = { showAboutDialog = true },
+                onDismiss = { showSettingsSheet = false }
+            )
+        }
     }
 
     if (showAboutDialog) {
@@ -456,16 +482,14 @@ private fun RowScope.FloatingPillNavItem(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val motion = LocalUiExperience.current.motion
     val pillBackground by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
             Color.Transparent
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        animationSpec = motion.colorSpec(),
         label = "floating_nav_bg_$testTag"
     )
     val itemContentColor by animateColorAsState(
@@ -474,27 +498,18 @@ private fun RowScope.FloatingPillNavItem(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        animationSpec = motion.colorSpec(),
         label = "floating_nav_content_$testTag"
     )
 
     val activePillScale by animateFloatAsState(
-        targetValue = if (selected) 1.02f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        targetValue = if (selected && motion.profile != MotionProfile.MINIMAL) 1.02f else 1f,
+        animationSpec = motion.floatSpec(),
         label = "floating_nav_pill_scale_$testTag"
     )
     val activeIconScale by animateFloatAsState(
-        targetValue = if (selected) 1.12f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        targetValue = if (selected && motion.profile != MotionProfile.MINIMAL) 1.12f else 1f,
+        animationSpec = motion.floatSpec(),
         label = "floating_nav_icon_scale_$testTag"
     )
 

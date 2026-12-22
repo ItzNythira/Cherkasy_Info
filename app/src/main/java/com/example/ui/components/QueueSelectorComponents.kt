@@ -20,10 +20,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -31,7 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,14 +48,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.ALL_QUEUES
+import com.example.ui.theme.LocalUiExperience
 import kotlinx.coroutines.launch
 
-fun formatQueueSelectorLabel(selectedQueues: List<String>): String {
+fun formatQueueSelectorLabel(
+    selectedQueues: List<String>,
+    aliases: Map<String, String> = emptyMap()
+): String {
     val ordered = ALL_QUEUES.filter { it in selectedQueues }
     return when {
         ordered.isEmpty() -> "Обрати чергу"
-        ordered.size == 1 -> "Черга ${ordered.first()}"
-        ordered.size in 2..3 -> "Черги ${ordered.joinToString(", ")}"
+        ordered.size == 1 -> {
+            val q = ordered.first()
+            val alias = aliases[q]?.trim()?.takeIf { it.isNotEmpty() }
+            if (alias != null) "Черга $q • $alias" else "Черга $q"
+        }
+        ordered.size in 2..3 -> {
+            val formatted = ordered.joinToString(", ") { q ->
+                val alias = aliases[q]?.trim()?.takeIf { it.isNotEmpty() }
+                alias ?: q
+            }
+            "Черги $formatted"
+        }
         else -> "Обрано черг: ${ordered.size}"
     }
 }
@@ -60,7 +80,8 @@ fun CompactQueueDropdownButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val label = formatQueueSelectorLabel(selectedQueues)
+    val aliases = LocalUiExperience.current.state.queueAliases
+    val label = formatQueueSelectorLabel(selectedQueues, aliases)
     val hasSelection = selectedQueues.isNotEmpty()
 
     Surface(
@@ -125,10 +146,13 @@ fun CompactQueueDropdownButton(
 fun QueueSelectorBottomSheet(
     selectedQueues: List<String>,
     onToggleQueue: (String) -> Unit,
+    onSaveAlias: ((String, String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
+    val aliases = LocalUiExperience.current.state.queueAliases
+    var editingAliasQueue by remember { mutableStateOf<String?>(null) }
 
     val dismissWithAnimation: () -> Unit = {
         coroutineScope.launch {
@@ -206,7 +230,13 @@ fun QueueSelectorBottomSheet(
                             val isSelected = queue in selectedQueues
                             QueueGridOptionCard(
                                 queue = queue,
+                                alias = aliases[queue],
                                 selected = isSelected,
+                                onEditAlias = if (onSaveAlias != null) {
+                                    { editingAliasQueue = queue }
+                                } else {
+                                    null
+                                },
                                 onClick = { onToggleQueue(queue) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -235,15 +265,31 @@ fun QueueSelectorBottomSheet(
             }
         }
     }
+
+    val targetQueue = editingAliasQueue
+    if (targetQueue != null && onSaveAlias != null) {
+        EditQueueAliasDialog(
+            queue = targetQueue,
+            initialAlias = aliases[targetQueue].orEmpty(),
+            onDismiss = { editingAliasQueue = null },
+            onSave = { newAlias ->
+                editingAliasQueue = null
+                onSaveAlias(targetQueue, newAlias)
+            }
+        )
+    }
 }
 
 @Composable
 private fun QueueGridOptionCard(
     queue: String,
+    alias: String?,
     selected: Boolean,
+    onEditAlias: (() -> Unit)?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cleanAlias = alias?.trim()?.takeIf { it.isNotEmpty() }
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = if (selected) {
@@ -275,39 +321,66 @@ private fun QueueGridOptionCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(start = 14.dp, end = if (onEditAlias != null) 2.dp else 14.dp, top = 8.dp, bottom = 8.dp)
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Черга $queue",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (selected) "Обрано" else "Натисніть",
+                    text = cleanAlias ?: if (selected) "Обрано" else "Натисніть",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) {
+                    color = if (cleanAlias != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else if (selected) {
                         MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    },
+                    fontWeight = if (cleanAlias != null) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = if (selected) {
-                    Icons.Rounded.CheckCircle
-                } else {
-                    Icons.Rounded.RadioButtonUnchecked
-                },
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                },
-                modifier = Modifier.size(22.dp)
-            )
+            if (onEditAlias != null) {
+                IconButton(
+                    onClick = onEditAlias,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("edit_queue_alias_$queue")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.cd_edit_queue_alias),
+                        tint = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = if (selected) {
+                        Icons.Rounded.CheckCircle
+                    } else {
+                        Icons.Rounded.RadioButtonUnchecked
+                    },
+                    contentDescription = null,
+                    tint = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    },
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }

@@ -7,7 +7,13 @@ import com.example.data.AccentColorOption
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
 import com.example.data.BackgroundMode
+import com.example.data.CardDensity
 import com.example.data.CustomizationManager
+import com.example.data.ExtendedPreferencesStore
+import com.example.data.ExtendedUiState
+import com.example.data.HapticLevel
+import com.example.data.MotionProfile
+import com.example.data.PowerPalettePreset
 import com.example.data.PowerRepository
 import com.example.data.SettingsRepository
 import com.example.data.StylePreset
@@ -73,6 +79,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
     private val warningRepository = WarningRepository(application.applicationContext)
     private val settingsRepository = SettingsRepository(application.applicationContext)
     private val customizationManager = CustomizationManager(application.applicationContext)
+    private val extendedStore = ExtendedPreferencesStore(application.applicationContext)
 
     val settingsState: StateFlow<AppSettings> = settingsRepository.settingsFlow.stateIn(
         scope = viewModelScope,
@@ -84,6 +91,12 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
         initialValue = UiCustomizationState()
+    )
+
+    val extendedUiState: StateFlow<ExtendedUiState> = extendedStore.stateFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = ExtendedUiState()
     )
 
     private val isInitialLoading = MutableStateFlow(true)
@@ -481,9 +494,58 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updateMotionProfile(profile: MotionProfile) {
+        viewModelScope.launch {
+            extendedStore.updateMotionProfile(profile)
+        }
+    }
+
+    fun updateCardDensity(density: CardDensity) {
+        viewModelScope.launch {
+            extendedStore.updateCardDensity(density)
+        }
+    }
+
+    fun updateHapticLevel(level: HapticLevel) {
+        viewModelScope.launch {
+            extendedStore.updateHapticLevel(level)
+        }
+    }
+
+    fun applyPowerPalettePreset(preset: PowerPalettePreset) {
+        viewModelScope.launch {
+            extendedStore.applyPalettePreset(preset)
+        }
+    }
+
+    fun updateExtendedPowerOnHex(hex: String) {
+        viewModelScope.launch {
+            extendedStore.updatePowerOnHex(hex)
+        }
+    }
+
+    fun updateExtendedPowerWarningHex(hex: String) {
+        viewModelScope.launch {
+            extendedStore.updatePowerWarningHex(hex)
+        }
+    }
+
+    fun updateExtendedPowerOffHex(hex: String) {
+        viewModelScope.launch {
+            extendedStore.updatePowerOffHex(hex)
+        }
+    }
+
+    fun setQueueAlias(queue: String, alias: String) {
+        viewModelScope.launch {
+            extendedStore.setQueueAlias(queue, alias)
+        }
+    }
+
     fun resetUiCustomization() {
         viewModelScope.launch {
             customizationManager.resetToDefaults()
+            extendedStore.resetAppearanceDefaults()
         }
     }
 
@@ -494,6 +556,7 @@ class SvitloViewModel(application: Application) : AndroidViewModel(application) 
             PowerNotificationScheduler.cancelChecks(getApplication())
             PowerNotificationScheduler.cancelAutoSync(getApplication())
             customizationManager.resetToDefaults()
+            extendedStore.resetAllDefaults()
             SvitloAppWidgetProvider.updateAllWidgets(getApplication())
         }
     }

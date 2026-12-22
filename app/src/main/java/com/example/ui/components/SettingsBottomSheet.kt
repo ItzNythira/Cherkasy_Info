@@ -82,8 +82,13 @@ import com.example.data.AccentColorOption
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
 import com.example.data.BackgroundMode
+import com.example.data.CardDensity
 import com.example.data.CardStyle
 import com.example.data.CornerRadiusOption
+import com.example.data.ExtendedUiState
+import com.example.data.HapticLevel
+import com.example.data.MotionProfile
+import com.example.data.PowerPalettePreset
 import com.example.data.SettingsRepository
 import com.example.data.StylePreset
 import com.example.data.UiCustomizationState
@@ -96,6 +101,8 @@ import kotlin.math.roundToInt
 fun SettingsBottomSheet(
     settings: AppSettings,
     uiCustomization: UiCustomizationState,
+    extendedUi: ExtendedUiState = ExtendedUiState(),
+    selectedQueues: List<String> = emptyList(),
     onSelectTheme: (AppThemeMode) -> Unit,
     onSetAutoSyncEnabled: (Boolean) -> Unit = {},
     onSetAutoSyncIntervalMinutes: (Int) -> Unit = {},
@@ -108,6 +115,14 @@ fun SettingsBottomSheet(
     onUpdateBgPrimaryHex: (String) -> Unit = {},
     onUpdateBgSecondaryHex: (String) -> Unit = {},
     onApplyBackgroundGradientPreset: (String, String) -> Unit = { _, _ -> },
+    onApplyPalettePreset: (PowerPalettePreset) -> Unit = {},
+    onUpdateExtPowerOnHex: (String) -> Unit = {},
+    onUpdateExtPowerWarningHex: (String) -> Unit = {},
+    onUpdateExtPowerOffHex: (String) -> Unit = {},
+    onUpdateMotionProfile: (MotionProfile) -> Unit = {},
+    onUpdateCardDensity: (CardDensity) -> Unit = {},
+    onUpdateHapticLevel: (HapticLevel) -> Unit = {},
+    onSaveQueueAlias: (String, String) -> Unit = { _, _ -> },
     onUpdateCustomization: ((UiCustomizationState) -> UiCustomizationState) -> Unit,
     onResetCustomization: () -> Unit,
     onResetAllSettings: () -> Unit,
@@ -782,11 +797,45 @@ fun SettingsBottomSheet(
                         }
                     )
 
-                    AccentColorPickerRow(
-                        selectedAccent = uiCustomization.accentColor,
-                        customHexColor = uiCustomization.customHexColor,
-                        onSelectAccent = onUpdateAccentColor,
-                        onUpdateCustomHex = onUpdateCustomHexColor
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
+                    CuratedPaletteAndPowerColorsSection(
+                        extendedUi = extendedUi,
+                        onApplyPalette = onApplyPalettePreset,
+                        onUpdatePowerOnHex = onUpdateExtPowerOnHex,
+                        onUpdatePowerWarningHex = onUpdateExtPowerWarningHex,
+                        onUpdatePowerOffHex = onUpdateExtPowerOffHex
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
+                    MotionProfileSection(
+                        selectedProfile = extendedUi.motionProfile,
+                        onSelectProfile = onUpdateMotionProfile
+                    )
+
+                    CardDensitySection(
+                        selectedDensity = extendedUi.cardDensity,
+                        onSelectDensity = onUpdateCardDensity
+                    )
+
+                    HapticLevelSection(
+                        selectedLevel = extendedUi.hapticLevel,
+                        onSelectLevel = onUpdateHapticLevel
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
+                    QueueAliasesSettingsSection(
+                        selectedQueues = selectedQueues,
+                        aliases = extendedUi.queueAliases,
+                        onSaveAlias = onSaveQueueAlias
                     )
 
                     val resetCustomizationShape = RoundedCornerShape(16.dp)

@@ -43,7 +43,7 @@
     <string name="action_collapse">Згорнути</string>
     <string name="action_close">Закрити</string>
     <string name="about_title">Про додаток</string>
-    <string name="about_version_badge">v2.2.1 Xenon</string>
+    <string name="about_version_badge">v2.3.0 Nightly</string>
     <string name="about_credits">Створено за допомогою Google AI Studio with Gemini</string>
     <string name="about_author">Автор: ItzNythira</string>
     <string name="about_license">Ліцензія: GNU Affero General Public License v3.0 (GNU AGPLv3)</string>
@@ -135,4 +135,26 @@
     <string name="bg_gradient_presets_label">Швидкі темні градієнти</string>
     <string name="bg_color_dialog_title">Колір фону</string>
     <string name="bg_color_preview_sample">Черкаси Info+ • Графіки</string>
+    <string name="customization_curated_palettes_title">Готові палітри</string>
+    <string name="customization_power_colors_title">Кольори станів світла</string>
+    <string name="power_color_state_on">🟢 Світло є</string>
+    <string name="power_color_state_warning">🟠 Скоро вимкнуть</string>
+    <string name="power_color_state_off">🔴 Світла немає</string>
+    <string name="power_color_preview_warning">Скоро вимкнуть • Черга 1.1</string>
+    <string name="power_color_preview_off">Світла немає • Черга 1.1</string>
+    <string name="customization_motion_title">Профіль анімацій</string>
+    <string name="customization_density_title">Щільність карток</string>
+    <string name="customization_haptics_title">Тактильний відгук</string>
+    <string name="settings_queue_aliases_title">Підписи до черг</string>
+    <string name="settings_queue_aliases_empty">Оберіть чергу, щоб додати їй зручну назву (напр. Дім, Робота).</string>
+    <string name="cd_edit_queue_alias">Змінити підпис черги</string>
+    <string name="queue_alias_input_label">Власна назва</string>
+    <string name="queue_alias_input_placeholder">Напр. Дім, Робота</string>
+    <string name="queue_alias_suggestions_label">Швидкі підписи</string>
+    <string name="action_clear">Очистити</string>
+    <string name="cd_copy_schedule">Скопіювати графік</string>
+    <string name="cd_share_schedule">Поділитися графіком</string>
+    <string name="schedule_copied_snackbar">Графік скопійовано</string>
+    <string name="share_schedule_chooser_title">Поділитися графіком</string>
+    <string name="summary_all_day_on">Уся доба зі світлом (24 год)</string>
 </resources>

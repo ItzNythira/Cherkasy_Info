@@ -94,8 +94,10 @@ import com.example.data.isValidHexColor
 import com.example.data.normalizeHexColor
 import com.example.data.parseHexColorOrNull
 import com.example.data.resolveAccentColors
+import com.example.data.resolveExtendedOnPalette
 import com.example.model.AirAlertStatus
 import com.example.ui.theme.LocalPowerColors
+import com.example.ui.theme.LocalUiExperience
 import kotlinx.coroutines.launch
 
 @Composable
@@ -108,8 +110,10 @@ fun AirAlertStatusPill(
     customization: UiCustomizationState = UiCustomizationState()
 ) {
     val powerColors = LocalPowerColors.current
+    val experience = LocalUiExperience.current
+    val motion = experience.motion
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = resolveAccentColors(customization, isDarkTheme)
+    val onPalette = resolveExtendedOnPalette(experience.state, isDarkTheme)
     val isOutlineMode = customization.alertStyle == CardStyle.OUTLINE
 
     val targetContainerColor = if (isOutlineMode) {
@@ -117,7 +121,7 @@ fun AirAlertStatusPill(
     } else {
         when (status) {
             is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.surfaceContainerHigh
-            is AirAlertStatus.Green -> accentPalette.container.copy(alpha = 0.78f)
+            is AirAlertStatus.Green -> onPalette.container.copy(alpha = 0.85f)
             is AirAlertStatus.Yellow -> powerColors.emergencyContainer
             is AirAlertStatus.Red -> powerColors.powerOffContainer
         }
@@ -127,45 +131,36 @@ fun AirAlertStatusPill(
     } else {
         when (status) {
             is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
-            is AirAlertStatus.Green -> accentPalette.onContainer
+            is AirAlertStatus.Green -> onPalette.onContainer
             is AirAlertStatus.Yellow -> powerColors.onEmergencyContainer
             is AirAlertStatus.Red -> powerColors.onPowerOffContainer
         }
     }
     val targetAccentColor = when (status) {
         is AirAlertStatus.Unknown -> MaterialTheme.colorScheme.outline
-        is AirAlertStatus.Green -> accentPalette.accent
+        is AirAlertStatus.Green -> onPalette.accent
         is AirAlertStatus.Yellow -> powerColors.emergencyAccent
         is AirAlertStatus.Red -> powerColors.powerOffAccent
     }
 
-    val expressiveColorSpring = spring<Color>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
-    val expressiveDpSpring = spring<Dp>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
-
     val containerColor by animateColorAsState(
         targetValue = targetContainerColor,
-        animationSpec = expressiveColorSpring,
+        animationSpec = motion.colorSpec(),
         label = "alert_pill_container"
     )
     val contentColor by animateColorAsState(
         targetValue = targetContentColor,
-        animationSpec = expressiveColorSpring,
+        animationSpec = motion.colorSpec(),
         label = "alert_pill_content"
     )
     val accentColor by animateColorAsState(
         targetValue = targetAccentColor,
-        animationSpec = expressiveColorSpring,
+        animationSpec = motion.colorSpec(),
         label = "alert_pill_accent"
     )
     val animatedCorner by animateDpAsState(
         targetValue = customization.cornerRadius.dp.coerceAtMost(28.dp),
-        animationSpec = expressiveDpSpring,
+        animationSpec = motion.dpSpec(),
         label = "alert_pill_corner"
     )
     val pillShape = RoundedCornerShape(animatedCorner)
@@ -217,12 +212,7 @@ fun AirAlertStatusPill(
             .minimumInteractiveComponentSize()
             .clip(pillShape)
             .expressiveClick(onClick = onClick)
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+            .animateContentSize(animationSpec = motion.sizeSpec())
             .testTag("air_alert_status_pill")
     ) {
         Row(
@@ -854,7 +844,9 @@ private val QUICK_COLOR_SWATCHES = listOf(
 fun CustomAccentColorDialog(
     initialHex: String,
     onDismiss: () -> Unit,
-    onApply: (String) -> Unit
+    onApply: (String) -> Unit,
+    titleText: String? = null,
+    previewPillText: String? = null
 ) {
     var hexInput by remember(initialHex) {
         mutableStateOf(normalizeHexColor(initialHex))
@@ -875,7 +867,7 @@ fun CustomAccentColorDialog(
         },
         title = {
             Text(
-                text = stringResource(R.string.custom_color_dialog_title),
+                text = titleText ?: stringResource(R.string.custom_color_dialog_title),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -998,7 +990,7 @@ fun CustomAccentColorDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(R.string.custom_color_preview_pill),
+                                text = previewPillText ?: stringResource(R.string.custom_color_preview_pill),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = previewForeground

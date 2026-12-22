@@ -1,9 +1,9 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -63,9 +63,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BackgroundMode
+import com.example.data.MotionProfile
 import com.example.data.ScheduleCalculator
 import com.example.data.UiCustomizationState
 import com.example.data.contrastColorFor
@@ -92,6 +96,7 @@ import com.example.ui.components.QueueScheduleDetailCard
 import com.example.ui.components.QueueSelectorBottomSheet
 import com.example.ui.components.expressivePressFeedback
 import com.example.ui.components.rememberExpressivePressController
+import com.example.ui.theme.LocalUiExperience
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
 
@@ -105,11 +110,21 @@ fun SvitloHomeScreen(
     onOpenSettings: () -> Unit,
     onOpenWarningsTab: () -> Unit,
     onToggleQueue: (String) -> Unit,
+    onSaveQueueAlias: (String, String) -> Unit = { _, _ -> },
+    onShowMessage: (String) -> Unit = {},
     onSelectDay: (ScheduleDay) -> Unit,
     onDismissEmergency: (String) -> Unit,
     onDismissGop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    val experience = LocalUiExperience.current
+    val motion = experience.motion
+    val density = experience.density
+    val copiedMessage = stringResource(R.string.schedule_copied_snackbar)
+    val shareChooserTitle = stringResource(R.string.share_schedule_chooser_title)
+
     // Tick every second for live countdown timers and current-time timeline marker
     var nowKyiv by remember { mutableStateOf(ZonedDateTime.now(KYIV_ZONE)) }
     LaunchedEffect(Unit) {
@@ -243,7 +258,7 @@ fun SvitloHomeScreen(
                             top = 8.dp,
                             bottom = 112.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(density.sectionSpacing),
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
@@ -436,41 +451,27 @@ fun SvitloHomeScreen(
                                 AnimatedContent(
                                     targetState = uiState.selectedDay,
                                     transitionSpec = {
-                                        val isForward =
-                                            targetState == ScheduleDay.TOMORROW &&
-                                                initialState == ScheduleDay.TODAY
-                                        val enter = slideInHorizontally(
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        ) { width -> if (isForward) width / 4 else -width / 4 } +
-                                            fadeIn(
-                                                animationSpec = spring(
-                                                    stiffness = Spring.StiffnessMediumLow
-                                                )
-                                            )
-                                        val exit = slideOutHorizontally(
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        ) { width -> if (isForward) -width / 4 else width / 4 } +
-                                            fadeOut(
-                                                animationSpec = spring(
-                                                    stiffness = Spring.StiffnessMediumLow
-                                                )
-                                            )
-                                        enter togetherWith exit
+                                        if (motion.profile == MotionProfile.MINIMAL) {
+                                            fadeIn(animationSpec = tween(motion.fadeDurationMs)) togetherWith
+                                                fadeOut(animationSpec = tween(motion.fadeDurationMs))
+                                        } else {
+                                            val isForward =
+                                                targetState == ScheduleDay.TOMORROW &&
+                                                    initialState == ScheduleDay.TODAY
+                                            val enter = slideInHorizontally(
+                                                animationSpec = motion.slideOffsetSpec()
+                                            ) { width -> if (isForward) width / 4 else -width / 4 } +
+                                                fadeIn(animationSpec = tween(motion.fadeDurationMs))
+                                            val exit = slideOutHorizontally(
+                                                animationSpec = motion.slideOffsetSpec()
+                                            ) { width -> if (isForward) -width / 4 else width / 4 } +
+                                                fadeOut(animationSpec = tween((motion.fadeDurationMs * 0.8f).toInt().coerceAtLeast(60)))
+                                            enter togetherWith exit
+                                        }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .animateContentSize(
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        ),
+                                        .animateContentSize(animationSpec = motion.sizeSpec()),
                                     label = "day_schedule_morph"
                                 ) { day ->
                                     val activeSchedule = when (day) {
@@ -490,14 +491,10 @@ fun SvitloHomeScreen(
                                         )
                                     } else {
                                         Column(
-                                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(density.sectionSpacing),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .animateContentSize(
-                                                    animationSpec = spring(
-                                                        dampingRatio = Spring.DampingRatioLowBouncy
-                                                    )
-                                                )
+                                                .animateContentSize(animationSpec = motion.sizeSpec())
                                         ) {
                                             uiState.selectedQueues.forEach { queue ->
                                                 QueueScheduleDetailCard(
@@ -509,7 +506,23 @@ fun SvitloHomeScreen(
                                                         null
                                                     },
                                                     customization = uiCustomization,
-                                                    isAirAlertActive = isAirAlertActive
+                                                    isAirAlertActive = isAirAlertActive,
+                                                    queueAlias = experience.state.aliasFor(queue),
+                                                    onCopySchedule = { text ->
+                                                        clipboardManager.setText(AnnotatedString(text))
+                                                        onShowMessage(copiedMessage)
+                                                    },
+                                                    onShareSchedule = { text ->
+                                                        runCatching {
+                                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                                type = "text/plain"
+                                                                putExtra(Intent.EXTRA_TEXT, text)
+                                                            }
+                                                            context.startActivity(
+                                                                Intent.createChooser(sendIntent, shareChooserTitle)
+                                                            )
+                                                        }
+                                                    }
                                                 )
                                             }
                                         }
@@ -527,6 +540,7 @@ fun SvitloHomeScreen(
         QueueSelectorBottomSheet(
             selectedQueues = uiState.selectedQueues,
             onToggleQueue = onToggleQueue,
+            onSaveAlias = onSaveQueueAlias,
             onDismiss = { showQueueSelectorSheet = false }
         )
     }

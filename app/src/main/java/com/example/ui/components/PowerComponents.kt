@@ -29,6 +29,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,10 +45,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.ButtonDefaults
@@ -96,8 +100,13 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.CardStyle
 import com.example.data.CornerRadiusOption
+import com.example.data.HapticLevel
 import com.example.data.UiCustomizationState
-import com.example.data.resolveAccentColors
+import com.example.data.computeDailyOutageSummary
+import com.example.data.formatScheduleShareText
+import com.example.data.resolveExtendedOffPalette
+import com.example.data.resolveExtendedOnPalette
+import com.example.data.resolveExtendedWarningPalette
 import com.example.model.DaySchedule
 import com.example.model.EmergencyAlert
 import com.example.model.GopAlert
@@ -106,26 +115,10 @@ import com.example.model.PowerCountdownState
 import com.example.model.formatCountdownHms
 import com.example.model.formatDurationMinutesUk
 import com.example.model.formatMinuteOfDay
-import com.example.ui.theme.ExpressiveOnPowerOffContainerDark
-import com.example.ui.theme.ExpressiveOnPowerOffContainerLight
-import com.example.ui.theme.ExpressiveOnPowerOnContainerDark
-import com.example.ui.theme.ExpressiveOnPowerOnContainerLight
-import com.example.ui.theme.ExpressiveOnWarningContainerDark
-import com.example.ui.theme.ExpressiveOnWarningContainerLight
-import com.example.ui.theme.ExpressivePowerOffAccentDark
-import com.example.ui.theme.ExpressivePowerOffAccentLight
-import com.example.ui.theme.ExpressivePowerOffContainerDark
-import com.example.ui.theme.ExpressivePowerOffContainerLight
-import com.example.ui.theme.ExpressivePowerOnAccentDark
-import com.example.ui.theme.ExpressivePowerOnAccentLight
-import com.example.ui.theme.ExpressivePowerOnContainerDark
-import com.example.ui.theme.ExpressivePowerOnContainerLight
-import com.example.ui.theme.ExpressiveWarningAccentDark
-import com.example.ui.theme.ExpressiveWarningAccentLight
-import com.example.ui.theme.ExpressiveWarningContainerDark
-import com.example.ui.theme.ExpressiveWarningContainerLight
 import com.example.ui.theme.LocalPowerColors
+import com.example.ui.theme.LocalUiExperience
 import com.example.ui.theme.TimerDisplayStyle
+import com.example.ui.theme.performConfiguredHaptic
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.sin
@@ -140,22 +133,22 @@ fun Modifier.expressiveClick(
     var isTouchPressed by remember { mutableStateOf(false) }
     var handledInCurrentGesture by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val experience = LocalUiExperience.current
+    val motion = experience.motion
     val currentOnClick by rememberUpdatedState(onClick)
     val currentEnableHaptics by rememberUpdatedState(enableHaptics)
+    val currentHapticLevel by rememberUpdatedState(experience.state.hapticLevel)
 
     val fireClick: () -> Unit = {
         if (currentEnableHaptics) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            performConfiguredHaptic(haptic, currentHapticLevel)
         }
         currentOnClick()
     }
 
     val scale by animateFloatAsState(
-        targetValue = if ((isTouchPressed || isInteractionPressed) && enabled) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        targetValue = if ((isTouchPressed || isInteractionPressed) && enabled) motion.pressScale else 1f,
+        animationSpec = motion.floatSpec(),
         label = "expressive_press_scale"
     )
 
@@ -228,6 +221,7 @@ class ExpressivePressController internal constructor(
 ) {
     internal var enabledState by mutableStateOf(enabled)
     internal var enableHapticsState by mutableStateOf(enableHaptics)
+    internal var hapticLevelState by mutableStateOf(HapticLevel.LIGHT)
     internal var onClickState: () -> Unit = onClick
     internal var isTouchPressed by mutableStateOf(false)
     internal var handledInCurrentGesture by mutableStateOf(false)
@@ -236,7 +230,7 @@ class ExpressivePressController internal constructor(
         if (!enabledState || handledInCurrentGesture) return
         handledInCurrentGesture = true
         if (enableHapticsState) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            performConfiguredHaptic(haptic, hapticLevelState)
         }
         onClickState()
     }
@@ -245,7 +239,7 @@ class ExpressivePressController internal constructor(
         if (!enabledState || handledInCurrentGesture) return
         handledInCurrentGesture = true
         if (enableHapticsState) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            performConfiguredHaptic(haptic, hapticLevelState)
         }
         onClickState()
     }
@@ -259,6 +253,7 @@ fun rememberExpressivePressController(
 ): ExpressivePressController {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
+    val hapticLevel = LocalUiExperience.current.state.hapticLevel
     val controller = remember(interactionSource, haptic) {
         ExpressivePressController(
             interactionSource = interactionSource,
@@ -270,6 +265,7 @@ fun rememberExpressivePressController(
     }
     controller.enabledState = enabled
     controller.enableHapticsState = enableHaptics
+    controller.hapticLevelState = hapticLevel
     controller.onClickState = onClick
     return controller
 }
@@ -279,13 +275,11 @@ fun Modifier.expressivePressFeedback(
 ): Modifier = composed {
     val isInteractionPressed by controller.interactionSource.collectIsPressedAsState()
     val enabled = controller.enabledState
+    val motion = LocalUiExperience.current.motion
 
     val scale by animateFloatAsState(
-        targetValue = if ((controller.isTouchPressed || isInteractionPressed) && enabled) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        targetValue = if ((controller.isTouchPressed || isInteractionPressed) && enabled) motion.pressScale else 1f,
+        animationSpec = motion.floatSpec(),
         label = "expressive_component_press_scale"
     )
 
@@ -679,101 +673,74 @@ fun HeroCountdownCard(
     modifier: Modifier = Modifier
 ) {
     val powerColors = LocalPowerColors.current
+    val experience = LocalUiExperience.current
+    val motion = experience.motion
+    val density = experience.density
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = resolveAccentColors(customization, isDarkTheme)
+    val onPalette = resolveExtendedOnPalette(experience.state, isDarkTheme)
+    val warningPalette = resolveExtendedWarningPalette(experience.state, isDarkTheme)
+    val offPalette = resolveExtendedOffPalette(experience.state, isDarkTheme)
     val isPowerOn = state.isPowerOn
     val isImminentOutage = state is PowerCountdownState.PowerOnUpcomingOutage &&
         state.secondsRemaining in 0L..600L
 
-    val expressiveSpringDp = spring<androidx.compose.ui.unit.Dp>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
-    val expressiveSpringColor = spring<Color>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
-    val expressiveSpringFloat = spring<Float>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
+    val activeStatePalette = when {
+        isImminentOutage -> warningPalette
+        isPowerOn -> onPalette
+        else -> offPalette
+    }
 
     val animatedCorner by animateDpAsState(
         targetValue = customization.cornerRadius.dp,
-        animationSpec = expressiveSpringDp,
+        animationSpec = motion.dpSpec(),
         label = "hero_corner_radius"
     )
     val cardShape = RoundedCornerShape(animatedCorner)
 
-    val tonalContainer = when {
-        isImminentOutage -> if (isDarkTheme) ExpressiveWarningContainerDark else ExpressiveWarningContainerLight
-        isPowerOn -> accentPalette.container
-        else -> if (isDarkTheme) ExpressivePowerOffContainerDark else ExpressivePowerOffContainerLight
-    }
-    val tonalContent = when {
-        isImminentOutage -> if (isDarkTheme) ExpressiveOnWarningContainerDark else ExpressiveOnWarningContainerLight
-        isPowerOn -> accentPalette.onContainer
-        else -> if (isDarkTheme) ExpressiveOnPowerOffContainerDark else ExpressiveOnPowerOffContainerLight
-    }
-    val tonalAccent = when {
-        isImminentOutage -> if (isDarkTheme) ExpressiveWarningAccentDark else ExpressiveWarningAccentLight
-        isPowerOn -> accentPalette.accent
-        else -> if (isDarkTheme) ExpressivePowerOffAccentDark else ExpressivePowerOffAccentLight
-    }
-
     val targetStartColor = when (customization.heroStyle) {
-        CardStyle.SOLID_TONAL -> tonalContainer
+        CardStyle.SOLID_TONAL -> activeStatePalette.container
         CardStyle.OUTLINE -> MaterialTheme.colorScheme.surface
-        CardStyle.GRADIENT -> tonalContainer
+        CardStyle.GRADIENT -> activeStatePalette.container
     }
 
     val targetEndColor = when (customization.heroStyle) {
         CardStyle.SOLID_TONAL -> targetStartColor
         CardStyle.OUTLINE -> MaterialTheme.colorScheme.surface
-        CardStyle.GRADIENT -> when {
-            isImminentOutage -> tonalContainer.copy(alpha = 0.78f)
-            isPowerOn -> accentPalette.containerEnd
-            else -> powerColors.powerOffContainerEnd
-        }
+        CardStyle.GRADIENT -> activeStatePalette.containerEnd
     }
 
     val targetContentColor = when (customization.heroStyle) {
-        CardStyle.SOLID_TONAL -> tonalContent
+        CardStyle.SOLID_TONAL -> activeStatePalette.onContainer
         CardStyle.OUTLINE -> MaterialTheme.colorScheme.onSurface
-        CardStyle.GRADIENT -> tonalContent
+        CardStyle.GRADIENT -> activeStatePalette.onContainer
     }
 
-    val targetAccentColor = tonalAccent
-
-    val targetPillContentColor = when {
-        isImminentOutage -> if (isDarkTheme) ExpressiveWarningContainerDark else MaterialTheme.colorScheme.surface
-        isPowerOn -> accentPalette.onAccent
-        else -> if (isDarkTheme) ExpressivePowerOffContainerDark else MaterialTheme.colorScheme.surface
-    }
+    val targetAccentColor = activeStatePalette.accent
+    val targetPillContentColor = activeStatePalette.onAccent
 
     val startColor by animateColorAsState(
         targetValue = targetStartColor,
-        animationSpec = expressiveSpringColor,
+        animationSpec = motion.colorSpec(),
         label = "hero_start_color"
     )
     val endColor by animateColorAsState(
         targetValue = targetEndColor,
-        animationSpec = expressiveSpringColor,
+        animationSpec = motion.colorSpec(),
         label = "hero_end_color"
     )
     val contentColor by animateColorAsState(
         targetValue = targetContentColor,
-        animationSpec = expressiveSpringColor,
+        animationSpec = motion.colorSpec(),
         label = "hero_content_color"
     )
     val accentColor by animateColorAsState(
         targetValue = targetAccentColor,
-        animationSpec = expressiveSpringColor,
+        animationSpec = motion.colorSpec(),
         label = "hero_accent_color"
     )
     val pillContentColor by animateColorAsState(
         targetValue = targetPillContentColor,
-        animationSpec = expressiveSpringColor,
+        animationSpec = motion.colorSpec(),
         label = "hero_pill_content_color"
     )
 
@@ -796,13 +763,13 @@ fun HeroCountdownCard(
     }
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction,
-        animationSpec = expressiveSpringFloat,
+        animationSpec = motion.floatSpec(),
         label = "countdown_progress"
     )
 
     val timerTextStyle = TimerDisplayStyle.copy(
-        fontSize = 51.sp,
-        lineHeight = 56.sp,
+        fontSize = density.timerFontSize,
+        lineHeight = density.timerLineHeight,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-1.5).sp,
         fontFeatureSettings = "tnum"
@@ -816,12 +783,7 @@ fun HeroCountdownCard(
             .fillMaxWidth()
             .clip(cardShape)
             .expressiveClick(onClick = onClick)
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+            .animateContentSize(animationSpec = motion.sizeSpec())
             .testTag("hero_countdown_card_${state.queue}")
     ) {
         Column(
@@ -832,8 +794,8 @@ fun HeroCountdownCard(
                     brush = Brush.linearGradient(colors = listOf(startColor, endColor)),
                     shape = cardShape
                 )
-                .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(density.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(density.itemSpacing)
         ) {
             // Top badge row: Contrasting queue rect-pill (14.dp) & circular live status pill (CircleShape)
             Row(
@@ -849,12 +811,15 @@ fun HeroCountdownCard(
                         accentColor.copy(alpha = 0.16f)
                     },
                     contentColor = contentColor,
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)
                 ) {
                     Text(
-                        text = "Черга ${state.queue}",
+                        text = experience.state.displayNameFor(state.queue),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                     )
                 }
@@ -1020,13 +985,14 @@ fun HeroCountdownCard(
                 }
                 val waveFillColor by animateColorAsState(
                     targetValue = targetWaveColor,
-                    animationSpec = expressiveSpringColor,
+                    animationSpec = motion.colorSpec(),
                     label = "hero_wave_fill_color"
                 )
                 ExpressiveIntervalProgressBar(
                     progress = animatedProgress,
                     trackColor = contentColor.copy(alpha = 0.14f),
-                    fillColor = waveFillColor
+                    fillColor = waveFillColor,
+                    animateWave = motion.animateWave
                 )
             }
         }
@@ -1038,17 +1004,23 @@ fun ExpressiveIntervalProgressBar(
     progress: Float,
     trackColor: Color,
     fillColor: Color,
+    animateWave: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "wavy_progress_transition")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing)
-        ),
-        label = "wavy_progress_phase"
-    )
+    val phase = if (animateWave) {
+        val infiniteTransition = rememberInfiniteTransition(label = "wavy_progress_transition")
+        val animatedPhase by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2000, easing = LinearEasing)
+            ),
+            label = "wavy_progress_phase"
+        )
+        animatedPhase
+    } else {
+        0f
+    }
 
     Canvas(
         modifier = modifier
@@ -1142,6 +1114,7 @@ fun ExpressiveIntervalProgressBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QueueScheduleDetailCard(
     queue: String,
@@ -1149,21 +1122,34 @@ fun QueueScheduleDetailCard(
     currentMinuteOfDay: Int?,
     customization: UiCustomizationState = UiCustomizationState(),
     isAirAlertActive: Boolean = false,
+    queueAlias: String? = null,
+    onCopySchedule: ((String) -> Unit)? = null,
+    onShareSchedule: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val intervals = daySchedule.intervalsFor(queue)
-    val totalOutageMinutes = daySchedule.totalOutageMinutesFor(queue)
-    val powerColors = LocalPowerColors.current
+    val summary = remember(intervals) { computeDailyOutageSummary(intervals) }
+    val cleanAlias = queueAlias?.trim()?.takeIf { it.isNotEmpty() }
+    val shareText = remember(queue, cleanAlias, daySchedule) {
+        formatScheduleShareText(queue, cleanAlias, daySchedule)
+    }
+    val experience = LocalUiExperience.current
+    val motion = experience.motion
+    val density = experience.density
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = resolveAccentColors(customization, isDarkTheme)
+    val onPalette = resolveExtendedOnPalette(experience.state, isDarkTheme)
+    val offPalette = resolveExtendedOffPalette(experience.state, isDarkTheme)
     val animatedCorner by animateDpAsState(
         targetValue = customization.cornerRadius.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        animationSpec = motion.dpSpec(),
         label = "detail_card_corner"
     )
+
+    val cardTitle = if (cleanAlias != null) {
+        "Черга $queue • $cleanAlias"
+    } else {
+        "Черга $queue"
+    }
 
     Surface(
         shape = RoundedCornerShape(animatedCorner),
@@ -1171,64 +1157,213 @@ fun QueueScheduleDetailCard(
         tonalElevation = 1.dp,
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+            .animateContentSize(animationSpec = motion.sizeSpec())
             .testTag("schedule_detail_card_$queue")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(density.innerPadding),
+            verticalArrangement = Arrangement.spacedBy(density.itemSpacing)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Черга $queue · ${daySchedule.displayDateUk}",
+                        text = "$cardTitle · ${daySchedule.displayDateUk}",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (totalOutageMinutes == 0) {
+                        text = if (summary.outageMinutes == 0) {
                             "Відключень не заплановано"
                         } else {
-                            "Без світла: ${formatDurationMinutesUk(totalOutageMinutes)}"
+                            "Без світла: ${formatDurationMinutesUk(summary.outageMinutes)}"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (totalOutageMinutes == 0) {
-                            accentPalette.accent
+                        color = if (summary.outageMinutes == 0) {
+                            onPalette.accent
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
                     )
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = if (totalOutageMinutes == 0) {
-                        accentPalette.container
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
+                if (onCopySchedule != null || onShareSchedule != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onCopySchedule != null) {
+                            IconButton(
+                                onClick = { onCopySchedule(shareText) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("copy_schedule_button_$queue")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.cd_copy_schedule),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        if (onShareSchedule != null) {
+                            IconButton(
+                                onClick = { onShareSchedule(shareText) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("share_schedule_button_$queue")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = stringResource(R.string.cd_share_schedule),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
-                ) {
-                    Text(
-                        text = if (totalOutageMinutes == 0) "0 год" else formatDurationMinutesUk(totalOutageMinutes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (totalOutageMinutes == 0) {
-                            accentPalette.onContainer
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (summary.outageMinutes == 0) {
+                            onPalette.container
                         } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
+                            MaterialTheme.colorScheme.secondaryContainer
+                        }
+                    ) {
+                        Text(
+                            text = if (summary.outageMinutes == 0) "0 год" else formatDurationMinutesUk(summary.outageMinutes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (summary.outageMinutes == 0) {
+                                onPalette.onContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            // Daily outage summary strip
+            if (summary.outageCount == 0) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = onPalette.container.copy(alpha = 0.72f),
+                    contentColor = onPalette.onContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("daily_summary_strip_$queue")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = onPalette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.summary_all_day_on),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.8f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("daily_summary_strip_$queue")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(offPalette.accent.copy(alpha = 0.25f))
+                        ) {
+                            if (summary.powerOnMinutes > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(summary.powerOnMinutes.toFloat())
+                                        .fillMaxSize()
+                                        .background(onPalette.accent)
+                                )
+                            }
+                            if (summary.outageMinutes > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(summary.outageMinutes.toFloat())
+                                        .fillMaxSize()
+                                        .background(offPalette.accent)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Зі світлом: ${formatDurationMinutesUk(summary.powerOnMinutes)} (${summary.powerOnPercent}%)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = onPalette.accent
+                            )
+                            Text(
+                                text = "Без: ${formatDurationMinutesUk(summary.outageMinutes)} (${summary.outagePercent}%)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = offPalette.accent
+                            )
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Text(
+                                    text = "${summary.outageCount} відкл.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = offPalette.container.copy(alpha = 0.72f)
+                            ) {
+                                Text(
+                                    text = "найдовше: ${formatDurationMinutesUk(summary.longestIntervalMinutes)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = offPalette.onContainer,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1256,7 +1391,7 @@ fun QueueScheduleDetailCard(
                     if (intervals.isEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = accentPalette.container.copy(alpha = 0.65f),
+                            color = onPalette.container.copy(alpha = 0.65f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1267,13 +1402,13 @@ fun QueueScheduleDetailCard(
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = null,
-                                    tint = accentPalette.accent,
+                                    tint = onPalette.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = "Світло буде протягом усієї доби",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = accentPalette.onContainer
+                                    color = onPalette.onContainer
                                 )
                             }
                         }
@@ -1286,7 +1421,7 @@ fun QueueScheduleDetailCard(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (isActiveNow) {
-                                    powerColors.powerOffContainer
+                                    offPalette.container
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerLow
                                 },
@@ -1309,9 +1444,9 @@ fun QueueScheduleDetailCard(
                                                 .clip(CircleShape)
                                                 .background(
                                                     if (isActiveNow) {
-                                                        powerColors.powerOffAccent
+                                                        offPalette.accent
                                                     } else {
-                                                        powerColors.powerOffAccent.copy(alpha = 0.7f)
+                                                        offPalette.accent.copy(alpha = 0.7f)
                                                     }
                                                 )
                                         )
@@ -1320,7 +1455,7 @@ fun QueueScheduleDetailCard(
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isActiveNow) {
-                                                powerColors.onPowerOffContainer
+                                                offPalette.onContainer
                                             } else {
                                                 MaterialTheme.colorScheme.onSurface
                                             }
@@ -1329,7 +1464,7 @@ fun QueueScheduleDetailCard(
                                             Text(
                                                 text = "• зараз",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = powerColors.powerOffAccent,
+                                                color = offPalette.accent,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -1338,7 +1473,7 @@ fun QueueScheduleDetailCard(
                                         text = interval.formatDurationUk(),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = if (isActiveNow) {
-                                            powerColors.onPowerOffContainer
+                                            offPalette.onContainer
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         }
@@ -1398,11 +1533,14 @@ fun Timeline24HourBar(
     modifier: Modifier = Modifier
 ) {
     val powerColors = LocalPowerColors.current
+    val experience = LocalUiExperience.current
+    val motion = experience.motion
     val isMonochrome = customization.timelineStyle == CardStyle.OUTLINE
     val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accentPalette = resolveAccentColors(customization, isDarkSurface)
-    val onColor = accentPalette.accent.copy(alpha = 0.78f)
-    val offColor = powerColors.powerOffAccent
+    val onPalette = resolveExtendedOnPalette(experience.state, isDarkSurface)
+    val offPalette = resolveExtendedOffPalette(experience.state, isDarkSurface)
+    val onColor = onPalette.accent.copy(alpha = 0.85f)
+    val offColor = offPalette.accent
     val monoDarkTrack = if (isDarkSurface) {
         MaterialTheme.colorScheme.surfaceContainerLowest
     } else {
@@ -1417,9 +1555,9 @@ fun Timeline24HourBar(
     val markerColor = MaterialTheme.colorScheme.onSurface
     val markerRingColor = MaterialTheme.colorScheme.surface
     val markerGlowDotColor = when {
-        isMonochrome -> accentPalette.accent
+        isMonochrome -> onPalette.accent
         isAirAlertActive -> powerColors.emergencyAccent
-        else -> accentPalette.accent
+        else -> onPalette.accent
     }
 
     val containerCornerTarget = when (customization.cornerRadius) {
@@ -1429,10 +1567,7 @@ fun Timeline24HourBar(
     }
     val animatedContainerCorner by animateDpAsState(
         targetValue = containerCornerTarget,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        animationSpec = motion.dpSpec(),
         label = "timeline_container_corner"
     )
     val containerShape = RoundedCornerShape(animatedContainerCorner)
@@ -1452,7 +1587,7 @@ fun Timeline24HourBar(
             MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
         },
         border = if (isMonochrome) {
-            BorderStroke(1.5.dp, accentPalette.accent)
+            BorderStroke(1.5.dp, onPalette.accent)
         } else {
             null
         },

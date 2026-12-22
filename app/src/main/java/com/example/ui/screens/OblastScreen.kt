@@ -82,6 +82,8 @@ import com.example.data.ScheduleCalculator
 import com.example.data.UiCustomizationState
 import com.example.data.contrastColorFor
 import com.example.data.resolveBackgroundPrimaryColor
+import com.example.data.resolveExtendedOffPalette
+import com.example.data.resolveExtendedOnPalette
 import com.example.model.ALL_QUEUES
 import com.example.model.ChannelPost
 import com.example.model.DaySchedule
@@ -93,19 +95,8 @@ import com.example.ui.components.OfflineCacheChip
 import com.example.ui.components.expressiveClick
 import com.example.ui.components.expressivePressFeedback
 import com.example.ui.components.rememberExpressivePressController
-import com.example.ui.theme.ExpressiveOnPowerOffContainerDark
-import com.example.ui.theme.ExpressiveOnPowerOffContainerLight
-import com.example.ui.theme.ExpressiveOnPowerOnContainerDark
-import com.example.ui.theme.ExpressiveOnPowerOnContainerLight
-import com.example.ui.theme.ExpressivePowerOffAccentDark
-import com.example.ui.theme.ExpressivePowerOffAccentLight
-import com.example.ui.theme.ExpressivePowerOffContainerDark
-import com.example.ui.theme.ExpressivePowerOffContainerLight
-import com.example.ui.theme.ExpressivePowerOnAccentDark
-import com.example.ui.theme.ExpressivePowerOnAccentLight
-import com.example.ui.theme.ExpressivePowerOnContainerDark
-import com.example.ui.theme.ExpressivePowerOnContainerLight
 import com.example.ui.theme.LocalPowerColors
+import com.example.ui.theme.LocalUiExperience
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
 
@@ -446,7 +437,10 @@ private fun AllQueuesSummaryBanner(
     todaySchedule: DaySchedule?,
     nowKyiv: ZonedDateTime
 ) {
-    val powerColors = LocalPowerColors.current
+    val experience = LocalUiExperience.current
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val onPalette = resolveExtendedOnPalette(experience.state, isDarkTheme)
+    val offPalette = resolveExtendedOffPalette(experience.state, isDarkTheme)
     val onCount = ALL_QUEUES.count { queue ->
         ScheduleCalculator.isPowerCurrentlyOn(queue, todaySchedule, nowKyiv)
     }
@@ -484,12 +478,12 @@ private fun AllQueuesSummaryBanner(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusCountPill(
                         count = onCount,
-                        dotColor = powerColors.powerOnAccent,
+                        dotColor = onPalette.accent,
                         label = "зі світлом"
                     )
                     StatusCountPill(
                         count = offCount,
-                        dotColor = powerColors.powerOffAccent,
+                        dotColor = offPalette.accent,
                         label = "без"
                     )
                 }
@@ -537,16 +531,15 @@ private fun QueueGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val powerColors = LocalPowerColors.current
+    val experience = LocalUiExperience.current
+    val motion = experience.motion
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val onPalette = resolveExtendedOnPalette(experience.state, isDarkTheme)
+    val offPalette = resolveExtendedOffPalette(experience.state, isDarkTheme)
+    val alias = experience.state.aliasFor(queue)
     val isPowerOn = ScheduleCalculator.isPowerCurrentlyOn(queue, todaySchedule, nowKyiv)
     val intervals = todaySchedule?.intervalsFor(queue).orEmpty()
     val totalMinutes = todaySchedule?.totalOutageMinutesFor(queue) ?: 0
-
-    val expressiveColorSpring = spring<Color>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
 
     val containerColor by animateColorAsState(
         targetValue = if (isPinned) {
@@ -554,7 +547,7 @@ private fun QueueGridCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLowest
         },
-        animationSpec = expressiveColorSpring,
+        animationSpec = motion.colorSpec(),
         label = "queue_card_container"
     )
     val borderColor by animateColorAsState(
@@ -563,7 +556,7 @@ private fun QueueGridCard(
         } else {
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         },
-        animationSpec = expressiveColorSpring,
+        animationSpec = motion.colorSpec(),
         label = "queue_card_border"
     )
 
@@ -578,12 +571,7 @@ private fun QueueGridCard(
             .minimumInteractiveComponentSize()
             .clip(cardShape)
             .expressiveClick(onClick = onClick)
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+            .animateContentSize(animationSpec = motion.sizeSpec())
             .testTag("oblast_queue_card_$queue")
     ) {
         Column(
@@ -600,36 +588,29 @@ private fun QueueGridCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        text = "Черга $queue",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            text = "Черга $queue",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (alias != null) {
+                            Text(
+                                text = alias,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                     if (todaySchedule != null) {
-                        val badgeContainer = when {
-                            isPowerOn && isDarkTheme -> ExpressivePowerOnContainerDark
-                            isPowerOn -> ExpressivePowerOnContainerLight
-                            isDarkTheme -> ExpressivePowerOffContainerDark
-                            else -> ExpressivePowerOffContainerLight
-                        }
-                        val badgeContent = when {
-                            isPowerOn && isDarkTheme -> ExpressiveOnPowerOnContainerDark
-                            isPowerOn -> ExpressiveOnPowerOnContainerLight
-                            isDarkTheme -> ExpressiveOnPowerOffContainerDark
-                            else -> ExpressiveOnPowerOffContainerLight
-                        }
-                        val badgeAccent = when {
-                            isPowerOn && isDarkTheme -> ExpressivePowerOnAccentDark
-                            isPowerOn -> ExpressivePowerOnAccentLight
-                            isDarkTheme -> ExpressivePowerOffAccentDark
-                            else -> ExpressivePowerOffAccentLight
-                        }
+                        val badgePalette = if (isPowerOn) onPalette else offPalette
 
                         Surface(
                             shape = CircleShape,
-                            color = badgeContainer,
-                            contentColor = badgeContent,
-                            border = BorderStroke(1.dp, badgeAccent.copy(alpha = 0.35f))
+                            color = badgePalette.container,
+                            contentColor = badgePalette.onContainer,
+                            border = BorderStroke(1.dp, badgePalette.accent.copy(alpha = 0.35f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
@@ -640,7 +621,7 @@ private fun QueueGridCard(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(badgeAccent)
+                                        .background(badgePalette.accent)
                                 )
                                 Text(
                                     text = if (isPowerOn) "Світло є" else "Немає",
@@ -699,7 +680,7 @@ private fun QueueGridCard(
                 Text(
                     text = "Сьогодні без запланованих відключень",
                     style = MaterialTheme.typography.bodySmall,
-                    color = powerColors.powerOnAccent,
+                    color = onPalette.accent,
                     fontWeight = FontWeight.Medium
                 )
             } else {
